@@ -1,0 +1,18 @@
+<!doctype html><html><body style="margin:0;background:transparent">
+<script type="importmap">{"imports":{"three":"./three.module.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {GLTFLoader} from './jsm/loaders/GLTFLoader.js';
+/* GLB 하나를 비스듬한 위에서 찍어 투명 PNG로 돌려준다 */
+window.renderGLB=async(url,size=512,elev=35,rim=.6)=>{window.RIM=rim;window.KEY=window.KEYV||0;let o0;
+  const R=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});R.setSize(size,size);R.setClearColor(0,0);
+  R.outputColorSpace=THREE.SRGBColorSpace;R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.05;
+  const S=new THREE.Scene();S.add(new THREE.HemisphereLight(0xffffff,0x555555,1.4));
+  const d=new THREE.DirectionalLight(0xffffff,2.2);d.position.set(-2,4,3);S.add(d);const d2=new THREE.DirectionalLight(0xffffff,window.RIM||.6);d2.position.set(2.5,3,-4);S.add(d2);const d3=new THREE.DirectionalLight(0xffffff,(window.RIM||.6)*.6);d3.position.set(-3,2,-3);S.add(d3);if(window.KEY){const k=new THREE.DirectionalLight(0xffffff,window.KEY);k.position.set(-1.2,5,2.2);S.add(k);o0=1}
+  const g=await new GLTFLoader().loadAsync(url);const o=g.scene;S.add(o);
+  const box=new THREE.Box3().setFromObject(o),c=box.getCenter(new THREE.Vector3()),sz=box.getSize(new THREE.Vector3());
+  o.position.sub(c);const rad=Math.max(sz.x,sz.y,sz.z)*.62;
+  const cam=new THREE.OrthographicCamera(-rad,rad,rad,-rad,.01,100);const a=elev*Math.PI/180;cam.position.set(0,Math.sin(a)*10,Math.cos(a)*10);cam.lookAt(0,0,0);
+  R.render(S,cam);return R.domElement.toDataURL('image/png')};
+window.ready=true;
+</script></body></html>
