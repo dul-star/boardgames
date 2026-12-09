@@ -1,0 +1,27 @@
+// 실제 파이어베이스에 대고 보안 규칙·매칭 흐름을 시험한다 (Cloud Shell: npm i firebase && node test_online.mjs)
+import {initializeApp} from 'firebase/app';
+import {getAuth,signInAnonymously} from 'firebase/auth';
+import {getFirestore,doc,setDoc,getDoc,updateDoc,deleteDoc,collection,query,where,limit,getDocs,runTransaction,arrayUnion,serverTimestamp} from 'firebase/firestore';
+const cfg={apiKey:'AIzaSyBNr6n4ZQ-GDX1kuVmaxb0Y1MFAtagL7PE',authDomain:'boardgames-49790.firebaseapp.com',projectId:'boardgames-49790',appId:'1:1090336569790:web:2e1e4ef904c836396ee1ef'};
+const mk=async n=>{const app=initializeApp(cfg,n),u=(await signInAnonymously(getAuth(app))).user;return{uid:u.uid,db:getFirestore(app)}};
+const ok=async(name,p,expect=true)=>{try{await p;console.log(expect?'통과':'실패(막혀야 함)',name)}catch(e){console.log(expect?'실패':'통과(막힘)',name,expect?e.code:'')}};
+const A=await mk('A'),B=await mk('B'),C=await mk('C');
+await ok('A 내 기록 만들기',setDoc(doc(A.db,'users',A.uid),{name:'시험A',r:{},n:{},w:{},l:{},d:{}}));
+await ok('B가 A 기록 고치기',updateDoc(doc(B.db,'users',A.uid),{name:'해킹'}),false);
+await ok('A 줄서기',setDoc(doc(A.db,'queue',A.uid),{uid:A.uid,g:'chess',tc:'t1',rt:1000,name:'시험A',match:null,ts:serverTimestamp()}));
+const qs=await getDocs(query(collection(B.db,'queue'),where('g','==','chess'),where('tc','==','t1'),where('match','==',null),limit(20)));
+console.log('B가 찾은 대기자',qs.docs.map(d=>d.id).includes(A.uid)?'A 있음':'없음');
+const mref=doc(collection(B.db,'matches'));
+await ok('B 짝짓기(거래)',runTransaction(B.db,async tx=>{const s=await tx.get(doc(B.db,'queue',A.uid));tx.set(mref,{g:'chess',tc:'t1',p:[A.uid,B.uid],nm:['시험A','시험B'],rt:[1000,1000],mv:[],res:null,offer:null,ts:serverTimestamp()});tx.update(s.ref,{match:mref.id})}));
+await ok('C가 A 줄 가로채기',updateDoc(doc(C.db,'queue',A.uid),{match:'x'}),false);
+const s=await getDoc(doc(A.db,'queue',A.uid));console.log('A가 받은 대국',s.data().match===mref.id?'맞음':'틀림');
+await ok('A 줄 지우기',deleteDoc(doc(A.db,'queue',A.uid)));
+const mA=doc(A.db,'matches',mref.id);
+await ok('A 수 두기',updateDoc(mA,{mv:arrayUnion({m:'{"f":52,"t":36}',by:0,left:600000,i:1})}));
+await ok('B 수 두기',updateDoc(doc(B.db,'matches',mref.id),{mv:arrayUnion({m:'{"f":12,"t":28}',by:1,left:600000,i:2})}));
+await ok('A 한 번에 두 수',updateDoc(mA,{mv:arrayUnion({m:'a',by:0,i:3},{m:'b',by:0,i:4})}),false);
+await ok('C가 대국 읽기',getDoc(doc(C.db,'matches',mref.id)),false);
+await ok('B 무승부 제안',updateDoc(doc(B.db,'matches',mref.id),{offer:1}));
+await ok('A 기권(결과)',updateDoc(mA,{res:{w:1,why:'기권'}}));
+await ok('결과 뒤 수 두기',updateDoc(mA,{mv:arrayUnion({m:'c',by:0,i:5})}),false);
+process.exit(0);
