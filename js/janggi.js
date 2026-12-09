@@ -55,11 +55,20 @@ function jUnsafe(st,m){const n=jApply(st,m),me=st.turn,p=n.b[m.t],t=p.toUpperCas
   const b2=n.b.slice();b2[m.t]=me===0?'p':'P';const def=jGen({b:b2,turn:me}).some(x=>x.t===m.t);
   if(def&&minA===1e6)return false;
   const loss=def?JV[t]-minA:JV[t],gain=m.cap?JV[m.cap.toUpperCase()]:0;return loss>0&&loss>gain}
+/* 페어리 스톡피시 연결 (중급 이상과 힌트·퍼즐에 사용) */
+const FSF=EngineWorker('js/fsfworker.js');
+function jFEN(st){let s='';for(let r=0;r<10;r++){let e=0;for(let c=0;c<9;c++){let p=st.b[r*9+c];if(p){if(e){s+=e;e=0}s+=p==='E'?'B':p==='e'?'b':p}else e++}if(e)s+=e;if(r<9)s+='/'}
+  return s+(st.turn===0?' w':' b')+' - - 0 1'}
+function jSmart(st,lv){const own=()=>jBest(st,JLV[lv][0],JLV[lv][1],1300);if(lv<2||FSF.fail)return own();
+  return FSF.ask({fen:jFEN(st),skill:[0,0,-6,6,20][lv],ms:[0,0,200,500,1500][lv]},20000).then(r=>{const m=r&&r.best&&/^([a-i])(\d+)([a-i])(\d+)$/.exec(r.best);if(!m)return own();
+    const f=(10-+m[2])*9+m[1].charCodeAt(0)-97,t=(10-+m[4])*9+m[3].charCodeAt(0)-97;
+    if(f===t)return jCheck(st)?own():{pass:true};
+    const L=jLegal(st).find(x=>x.f===f&&x.t===t);return L?{f:L.f,t:L.t,cap:L.cap}:own()})}
+const JLV=[[1,260],[2,90],[2,0],[3,0],[5,0]];
 {
 const JG={han:{K:'楚',k:'漢',A:'士',R:'車',C:'包',N:'馬',E:'象',P:'卒',p:'兵'},kor:{K:'초',k:'한',A:'사',R:'차',C:'포',N:'마',E:'상',P:'졸',p:'병'}};
 const NAME={K:'궁',A:'사',R:'차',C:'포',N:'마',E:'상',P:'졸'};
 const HOW={K:'궁성 안에서 선을 따라 한 칸. 잡히면 져요.',A:'궁성 안에서 선을 따라 한 칸.',R:'가로·세로로 원하는 만큼.',C:'말 하나를 뛰어넘어 이동. 포끼리는 못 넘고 못 잡아요.',N:'직진 한 칸 뒤 대각선 한 칸. 길이 막히면 못 가요.',E:'직진 한 칸 뒤 대각선 두 칸. 길이 막히면 못 가요.',P:'앞이나 옆으로 한 칸. 뒤로는 못 가요.'};
-const LV=[[1,260],[2,90],[2,0],[3,0],[5,0]];
 const jname=p=>p==='P'?'졸':p==='p'?'병':NAME[p.toUpperCase()];
 const key=st=>st.b.map(p=>p||'.').join('')+st.turn;
 const R={id:'janggi',kind:'move',flips:true,sides:['초','한'],intro:'말을 누르면 갈 수 있는 자리가 표시돼요.',
@@ -73,7 +82,7 @@ const R={id:'janggi',kind:'move',flips:true,sides:['초','한'],intro:'말을 �
     if(st.n>=400)return{w:-1,text:'수가 너무 길어져 무승부'};
     const k=key(st);let n=0;for(const s of states)if(key(s)===k)n++;
     return n>=4?{w:-1,text:'같은 장면이 반복되어 무승부'}:null},
-  ai:(st,lv)=>jBest(st,LV[lv][0],LV[lv][1],1300),
+  ai:jSmart,
   extras:[{label:'한 수 쉼',ok:st=>!jCheck(st),move:()=>({pass:true})}],
   render(v){const st=v.st,f=v.flip,g=JG[v.opts.glyph==='kor'?'kor':'han'],X=c=>5+(f?8-c:c)*10,Y=r=>5+(f?9-r:r)*10;
     let s='<svg viewBox="0 0 90 100" class="jb">';
@@ -102,5 +111,5 @@ Games.janggi={id:'janggi',name:'장기',desc:'초와 한이 궁을 겨루는 게
   options:[{k:'form',label:'상차림',ch:[['NEEN','마상상마'],['ENNE','상마마상'],['ENEN','상마상마'],['NENE','마상마상']],def:'NEEN'},{k:'glyph',label:'말 글자',ch:[['han','한자'],['kor','한글']],def:'han'}],
   icon:'<svg viewBox="0 0 40 40"><rect width="40" height="40" rx="6" fill="#e3c58c"/><polygon points="29.2,23.8 23.8,29.2 16.2,29.2 10.8,23.8 10.8,16.2 16.2,10.8 23.8,10.8 29.2,16.2" fill="#f6e7c6" stroke="#c0261c" stroke-width="1.6"/><text x="20" y="25" font-size="13" font-weight="700" text-anchor="middle" fill="#c0261c">車</text></svg>',
   rules:'<li>초가 먼저 두고, 번갈아 말을 하나씩 움직여요.</li><li>상대 궁이 어디로도 피할 수 없게 공격하면(외통) 이겨요.</li><li>궁과 사는 궁성(X자 선이 있는 곳) 안에서만 움직여요.</li><li>초록 점은 갈 수 있는 자리, 빨간 점은 가면 손해 보고 잡히는 자리예요.</li><li>둘 곳이 마땅치 않으면 한 수 쉴 수 있어요. 빅장·점수 판정은 아직 없어요.</li>',
-  start:(ctx,o,r)=>TurnGame(R,ctx,o,r)};
+  start:(ctx,o,r)=>((o.mode==='puz'||(o.mode==='ai'&&o.level>=2))&&FSF.start(),TurnGame(R,ctx,o,r))};
 }

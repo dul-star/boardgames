@@ -1,12 +1,18 @@
 # 함께 들어 있는 소프트웨어
 
-이 앱(`index.html`, `js/`)은 GPL-3.0-or-later로 배포합니다. 아래 구성 요소는 고치지 않고 그대로 넣었습니다.
+이 앱(`index.html`, `js/`)은 GPL-3.0-or-later로 배포합니다. 아래 구성 요소 가운데 Fairy-Stockfish만 직접 고쳐서 빌드했고, 나머지는 고치지 않고 그대로 넣었습니다.
 
 ## Stockfish 19 Lite — `sf/`
 - 허가: GPL-3.0 (`sf/LICENSE.txt`)
 - 저작권: The Stockfish developers
 - 빌드: Stockfish.js v19.0.1 (Nathan Rugg), npm `stockfish` 19.0.1의 `stockfish-19-lite-single.js` / `.wasm`
 - 소스: https://github.com/nmrugg/stockfish.js (v19.0.1), 원본 https://github.com/official-stockfish/Stockfish
+
+## Fairy-Stockfish — `fsf/`
+- 허가: GPL-3.0 (`fsf/LICENSE.txt`)
+- 저작권: The Stockfish developers, Fabian Fichter 외 Fairy-Stockfish 기여자
+- 원본: https://github.com/fairy-stockfish/Fairy-Stockfish (커밋 4779441)
+- 빌드: 이 저장소에서 직접 빌드 (큰 판, 단일 스레드, wasm32-wasi). 고친 내용과 빌드 방법은 `fsf/source/`에 있습니다.
 
 ## Rapfi 0.44.01 — `rf/`
 - 허가: GPL-3.0 (`rf/GPL-3.0.txt`, `rf/LICENSE.md`)

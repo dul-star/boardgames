@@ -1,0 +1,133 @@
+--- a/src/thread.cpp	2026-12-09 17:24:32.004706475 +0900
++++ b/src/thread.cpp	2026-12-09 17:25:31.818692413 +0900
+@@ -37,24 +37,11 @@
+ /// in idle_loop(). Note that 'searching' and 'exit' should be already set.
+ 
+ Thread::Thread(size_t n) :
+-    idx(n),
+-    stdThread(&Thread::idle_loop, this) {
+-
+-    wait_for_search_finished();
++    idx(n) {
++    searching = false;  // wasm single-thread build: no native thread, nothing to wait for
+ }
+ 
+-
+-/// Thread destructor wakes up the thread in idle_loop() and waits
+-/// for its termination. Thread should be already waiting.
+-
+-Thread::~Thread() {
+-
+-    assert(!searching);
+-
+-    exit = true;
+-    start_searching();
+-    stdThread.join();
+-}
++Thread::~Thread() {}
+ 
+ 
+ /// Thread::clear() reset histories, usually before a new game
+@@ -82,58 +69,15 @@
+ /// Thread::start_searching() wakes up the thread that will start the search
+ 
+ void Thread::start_searching() {
+-
+-    std::lock_guard<std::mutex> lk(mutex);
++    // wasm single-thread build: run the search right here, synchronously
+     searching = true;
+-    cv.notify_one();  // Wake up the thread in idle_loop()
+-}
+-
+-
+-/// Thread::wait_for_search_finished() blocks on the condition variable
+-/// until the thread has finished searching.
+-
+-void Thread::wait_for_search_finished() {
+-
+-    std::unique_lock<std::mutex> lk(mutex);
+-    cv.wait(lk, [&] { return !searching; });
++    search();
++    searching = false;
+ }
+ 
++void Thread::wait_for_search_finished() {}
+ 
+-/// Thread::idle_loop() is where the thread is parked, blocked on the
+-/// condition variable, when it has no work to do.
+-
+-void Thread::idle_loop() {
+-
+-    // If OS already scheduled us on a different group than 0 then don't overwrite
+-    // the choice, eventually we are one of many one-threaded processes running on
+-    // some Windows NUMA hardware, for instance in fishtest. To make it simple,
+-    // just check if running threads are below a threshold, in this case all this
+-    // NUMA machinery is not needed.
+-    if (Options["Threads"] > 8)
+-        WinProcGroup::bindThisThread(idx);
+-
+-    while (true)
+-    {
+-        std::unique_lock<std::mutex> lk(mutex);
+-        searching = false;
+-        cv.notify_one();  // Wake up anyone waiting for search finished
+-        // Start ponder search from separate thread to prevent deadlock
+-        if (Threads.size() && this == Threads.main() && XBoard::stateMachine
+-            && XBoard::stateMachine->ponderMove)
+-        {
+-            NativeThread t(&XBoard::StateMachine::start_pending_ponder, XBoard::stateMachine);
+-            t.detach();
+-        }
+-        cv.wait(lk, [&] { return searching; });
+-
+-        if (exit)
+-            return;
+-
+-        lk.unlock();
+-
+-        search();
+-    }
+-}
++void Thread::idle_loop() {}
+ 
+ /// ThreadPool::set() creates/destroys threads to match the requested number.
+ /// Created and launched threads will immediately go to sleep in idle_loop.
+--- a/src/uci.cpp	2026-12-09 17:24:32.004706475 +0900
++++ b/src/uci.cpp	2026-12-09 17:25:31.820219684 +0900
+@@ -322,22 +322,26 @@
+ 
+ void UCI::loop(int argc, char* argv[]) {
+ 
+-    Position     pos;
+-    string       token, cmd;
+-    StateListPtr states(new std::deque<StateInfo>(1));
+-
+-    assert(variants.find(Options["UCI_Variant"])->second != nullptr);
+-    pos.set(variants.find(Options["UCI_Variant"])->second,
+-            variants.find(Options["UCI_Variant"])->second->startFen, false, &states->back(),
+-            Threads.main());
++    // wasm build: loop() is called once per command, so the game state must persist
++    static Position     pos;
++    string              token, cmd;
++    static StateListPtr states(new std::deque<StateInfo>(1));
++    static bool         started = false;
++
++    if (!started)
++        pos.set(variants.find(Options["UCI_Variant"])->second,
++                variants.find(Options["UCI_Variant"])->second->startFen, false, &states->back(),
++                Threads.main());
+ 
+     for (int i = 1; i < argc; ++i)
+         cmd += std::string(argv[i]) + " ";
+ 
+     // XBoard state machine
+-    XBoard::stateMachine = new XBoard::StateMachine(pos, states);
++    if (!started)
++        XBoard::stateMachine = new XBoard::StateMachine(pos, states);
++    started = true;
+     // UCCI banmoves state
+-    std::vector<Move> banmoves = {};
++    static std::vector<Move> banmoves = {};
+ 
+     if (argc > 1 && (std::strcmp(argv[1], "noautoload") == 0))
+     {

@@ -16,6 +16,7 @@
 |---|---|
 | `index.html`, `js/` | 앱 화면과 게임 규칙, 기본 컴퓨터 (이 저장소에서 직접 작성) |
 | `sf/` | Stockfish 19 Lite (WebAssembly) — 체스 중급 이상 |
+| `fsf/` | Fairy-Stockfish (WebAssembly) — 장기 중급 이상. 빌드 소스는 `fsf/source/` |
 | `rf/` | Rapfi (WebAssembly) — 오목 상급 이상 |
 | `kg/` | KataGo (WebAssembly)와 신경망 — 바둑 중급 이상 |
 
