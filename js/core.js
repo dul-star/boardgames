@@ -4,7 +4,7 @@ const Store={
   get(k,d){try{const v=localStorage.getItem('bg5-'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},
   set(k,v){try{localStorage.setItem('bg5-'+k,JSON.stringify(v))}catch(e){}},
   del(k){try{localStorage.removeItem('bg5-'+k)}catch(e){}}};
-const LEVELS=['입문','초급','중급','상급','고수'];
+const LEVELS=Array.from({length:10},(_,i)=>(i+1)+'단계');
 function addStat(id,k){const s=Store.get('stats',{});s[id]=s[id]||{w:0,l:0,d:0};s[id][k]++;Store.set('stats',s)}
 
 /* 효과음 (짧은 합성음) */
@@ -81,7 +81,7 @@ function TurnGame(R,ctx,opts,resume){
       else if(over||(mover===human&&(moves.length+1)/2>=puz.n)){over=null;ctx.help('다시 생각해 보세요.');thinking=true;draw();timer=setTimeout(()=>{init();draw()},1000);return}}
     else{if(over&&ai&&!counted){counted=true;addStat(R.id,over.w===human?'w':over.w<0?'d':'l')}persist()}
     draw();if(!over&&!myTurn())aiTurn()}
-  function aiTurn(){thinking=true;draw();const tk=seq;timer=setTimeout(()=>Promise.resolve(R.ai(cur(),isPuz?4:opts.level,opts)).then(m=>{if(dead||tk!==seq)return;thinking=false;if(m)commit(m);else draw()}),280)}
+  function aiTurn(){thinking=true;draw();const tk=seq;timer=setTimeout(()=>Promise.resolve(R.ai(cur(),isPuz?9:opts.level,opts)).then(m=>{if(dead||tk!==seq)return;thinking=false;if(m)commit(m);else draw()}),280)}
   function click(s){
     if(over||thinking||rv!=null||!myTurn())return;const st=cur();
     if(R.kind==='place'){
@@ -100,7 +100,7 @@ function TurnGame(R,ctx,opts,resume){
     if((ai||isPuz)&&!myTurn()&&moves.length)back();
     over=null;rv=null;sel=-1;selMoves=[];hint=null;an=null;ov=null;ctx.help('한 수 물렀어요.');persist();draw();if(!myTurn())aiTurn()}
   function doHint(){if(thinking||over||!myTurn())return;ctx.help('추천 수를 찾는 중…');thinking=true;draw();
-    const tk=seq,st=cur();timer=setTimeout(()=>Promise.resolve(R.hint&&!isPuz?R.hint(st,opts):R.ai(st,isPuz?4:3,opts)).then(m=>{if(dead||tk!==seq)return;thinking=false;hint=m;sel=-1;selMoves=[];ctx.help(m?(m.note||'추천: '+R.moveText(st,m)):'추천할 수가 없어요.');draw()}),40)}
+    const tk=seq,st=cur();timer=setTimeout(()=>Promise.resolve(R.hint&&!isPuz?R.hint(st,opts):R.ai(st,9,opts)).then(m=>{if(dead||tk!==seq)return;thinking=false;hint=m;sel=-1;selMoves=[];ctx.help(m?(m.note||'추천: '+R.moveText(st,m)):'추천할 수가 없어요.');draw()}),40)}
   function restart(){if(!isPuz)Store.del('save-'+R.id);init();ctx.help(R.intro);draw();if(!myTurn())aiTurn()}
   function review(d){if(!over)return;let i=rv==null?moves.length:rv;i=d==='first'?0:d==='last'?moves.length:d&&d.to!=null?d.to:Math.max(0,Math.min(moves.length,i+d));rv=i===moves.length?null:i;
     if(an&&!an.busy&&i>0){const q=an.q[i-1],b=an.best[i-1];ctx.help(`<span>${i}수 · <b class="q q${q}">${QNAME[q]}</b>${q>1&&b?' · 더 좋은 수: '+R.moveText(states[i-1],b):''}</span>`)}

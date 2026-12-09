@@ -63,11 +63,12 @@ function jUci(st,u){const m=u&&/^([a-i])(\d+)([a-i])(\d+)$/.exec(u);if(!m)return
   const f=(10-+m[2])*9+m[1].charCodeAt(0)-97,t=(10-+m[4])*9+m[3].charCodeAt(0)-97;
   if(f===t)return jCheck(st)?null:{pass:true};
   const L=jLegal(st).find(x=>x.f===f&&x.t===t);return L?{f:L.f,t:L.t,cap:L.cap}:null}
-function jSmart(st,lv){const own=()=>jBest(st,JLV[lv][0],JLV[lv][1],1300);if(lv<2||FSF.fail)return own();
-  return FSF.ask({fen:jFEN(st),skill:[0,0,-6,6,20][lv],ms:[0,0,200,500,1500][lv]},20000).then(r=>(r&&jUci(st,r.best))||own())}
-function jEval(st){if(FSF.fail)return null;return FSF.ask({fen:jFEN(st),skill:20,ms:120},20000).then(r=>{if(!r||!r.best)return null;let w=.5;if(r.sc)w=r.sc.t==='mate'?(r.sc.v>0?1:0):1/(1+Math.pow(10,-r.sc.v/400));
+/* 단계마다 생각하는 깊이만 다르고, 언제나 찾은 수 가운데 가장 좋은 수를 둔다 */
+const JD=[1,2,3,4,5,6,8,10,12,14];
+function jSmart(st,lv){const d=JD[lv]||14,own=()=>jBest(st,Math.min(d,4),0,1500);if(FSF.fail)return own();
+  return FSF.ask({fen:jFEN(st),depth:d,ms:3000},20000).then(r=>(r&&jUci(st,r.best))||own())}
+function jEval(st){if(FSF.fail)return null;return FSF.ask({fen:jFEN(st),ms:120},20000).then(r=>{if(!r||!r.best)return null;let w=.5;if(r.sc)w=r.sc.t==='mate'?(r.sc.v>0?1:0):1/(1+Math.pow(10,-r.sc.v/400));
   return{wr:st.turn===0?w:1-w,best:jUci(st,r.best)}})}
-const JLV=[[1,260],[2,90],[2,0],[3,0],[5,0]];
 {
 const JG={han:{K:'楚',k:'漢',A:'士',R:'車',C:'包',N:'馬',E:'象',P:'卒',p:'兵'},kor:{K:'초',k:'한',A:'사',R:'차',C:'포',N:'마',E:'상',P:'졸',p:'병'}};
 const NAME={K:'궁',A:'사',R:'차',C:'포',N:'마',E:'상',P:'졸'};
@@ -114,5 +115,5 @@ Games.janggi={id:'janggi',name:'장기',desc:'초와 한이 궁을 겨루는 게
   options:[{k:'form',label:'상차림',ch:[['NEEN','마상상마'],['ENNE','상마마상'],['ENEN','상마상마'],['NENE','마상마상']],def:'NEEN'},{k:'glyph',label:'말 글자',ch:[['han','한자'],['kor','한글']],def:'han'}],
   icon:'<svg viewBox="0 0 40 40"><rect width="40" height="40" rx="6" fill="#e3c58c"/><polygon points="29.2,23.8 23.8,29.2 16.2,29.2 10.8,23.8 10.8,16.2 16.2,10.8 23.8,10.8 29.2,16.2" fill="#f6e7c6" stroke="#c0261c" stroke-width="1.6"/><text x="20" y="25" font-size="13" font-weight="700" text-anchor="middle" fill="#c0261c">車</text></svg>',
   rules:'<li>초가 먼저 두고, 번갈아 말을 하나씩 움직여요.</li><li>상대 궁이 어디로도 피할 수 없게 공격하면(외통) 이겨요.</li><li>궁과 사는 궁성(X자 선이 있는 곳) 안에서만 움직여요.</li><li>초록 점은 갈 수 있는 자리, 빨간 점은 가면 손해 보고 잡히는 자리예요.</li><li>둘 곳이 마땅치 않으면 한 수 쉴 수 있어요. 빅장·점수 판정은 아직 없어요.</li>',
-  start:(ctx,o,r)=>((o.mode==='puz'||(o.mode==='ai'&&o.level>=2))&&FSF.start(),TurnGame(R,ctx,o,r))};
+  start:(ctx,o,r)=>((o.mode==='puz'||o.mode==='ai')&&FSF.start(),TurnGame(R,ctx,o,r))};
 }

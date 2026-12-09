@@ -178,10 +178,10 @@ const ctx={boardEl:$('board'),onClick:null,
   newLabel(t){$('newBtn').textContent=t}};
 function home(){if(cur)cur.destroy();cur=null;ctx.review(null);ctx.onClick=null;$('game').hidden=true;$('home').hidden=false;const st=Store.get('stats',{});
   $('cards').innerHTML=ORDER.map(id=>{const g=Games[id],s=st[id];return`<button class="card" data-id="${id}"><span class="ic">${g.icon}</span><span class="nm"><b>${g.name}</b><small>${g.desc}</small></span><span class="rec">${s?`${s.w}승 ${s.l}패`+(s.d?` ${s.d}무`:''):''}</span></button>`}).join('')}
-function setup(id){G=Games[id];opts={mode:'ai',level:1,side:0,help:1,snd:1};for(const o of G.options)opts[o.k]=o.def;Object.assign(opts,Store.get('opts2-'+id,{}));
+function setup(id){G=Games[id];opts={mode:'ai',level:2,side:0,help:1,snd:1};for(const o of G.options)opts[o.k]=o.def;Object.assign(opts,Store.get('opts2-'+id,{}));
   if(opts.mode==='puz'&&!G.puzzles)opts.mode='ai';drawSetup();open('setup')}
 function drawSetup(){const gs=[{k:'mode',label:'상대',ch:[['ai','컴퓨터'],['pvp','둘이서']].concat(G.puzzles?[['puz','퍼즐']]:[])}];
-  if(opts.mode==='ai')gs.push({k:'level',label:'컴퓨터 수준',ch:LEVELS.map((n,i)=>[i,n])},{k:'side',label:'내 쪽',ch:G.sides.map((n,i)=>[i,n])});
+  if(opts.mode==='ai')gs.push({k:'level',label:'컴퓨터 단계',ch:LEVELS.map((n,i)=>[i,String(i+1)])},{k:'side',label:'내 쪽',ch:G.sides.map((n,i)=>[i,n])});
   if(opts.mode!=='puz')gs.push(...G.options);
   if(G.hasHelp&&opts.mode!=='puz')gs.push({k:'help',label:'도움 표시',ch:[[1,'켬'],[0,'끔']]});
   gs.push({k:'snd',label:'소리',ch:[[1,'켬'],[0,'끔']]});

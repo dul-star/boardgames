@@ -58,7 +58,6 @@ function oVcf(b,me,d,rule){if((++O_N&63)===0&&Date.now()>O_DL)throw 0;if(d<=0)re
 function oBest(st,lv){const b=st.b.slice(),me=st.turn,op=3-me,rule=st.rule,top=oTop(b,me,12,rule);
   if(!top.length){for(let p=0;p<225;p++)if(!b[p]&&!(rule==='renju'&&me===1&&oForbid(b,p)))return{p};return null}
   for(const x of top){b[x.p]=me;const w=oWins(b,x.p,me,rule);b[x.p]=0;if(w)return{p:x.p}}
-  if(lv<2&&Math.random()<[.45,.1][lv])return{p:top[Math.random()*Math.min(6,top.length)|0].p};
   if(lv<3)return{p:top[0].p};
   for(const x of top){b[x.p]=op;const w=oWins(b,x.p,op,rule);b[x.p]=0;if(w)return{p:x.p}}
   const D=lv===3?4:8;let pick=top[0].p;O_DL=Date.now()+1300;
@@ -67,8 +66,10 @@ function oBest(st,lv){const b=st.b.slice(),me=st.turn,op=3-me,rule=st.rule,top=o
   O_DL=Infinity;return{p:pick}}
 /* 랩피 연결 (상급·고수와 힌트에 사용) */
 const RF=EngineWorker('js/rfworker.js');
-function oSmart(st,lv){if(lv<3||RF.fail||!st.n)return oBest(st,lv===2?3:lv>2?4:lv);
-  const q={rule:st.rule==='renju'?4:0,ms:lv===4?1500:5000,nodes:lv===4?0:20000,stones:st.h.map(([x,y,c])=>[x,y,c===st.turn?1:2])};
+/* 단계마다 탐색량만 다르고, 언제나 찾은 수 가운데 가장 좋은 수를 둔다 */
+const ON=[100,300,1000,3000,8000,20000,50000,120000,300000,0];
+function oSmart(st,lv){if(!st.n)return{p:112};if(RF.fail)return oBest(st,4);const n=ON[lv]==null?0:ON[lv];
+  const q={rule:st.rule==='renju'?4:0,ms:n?8000:3000,nodes:n,stones:st.h.map(([x,y,c])=>[x,y,c===st.turn?1:2])};
   return RF.ask(q,20000).then(r=>{if(r&&r.x!=null){const p=r.y*15+r.x;if(p>=0&&p<225&&!st.b[p]&&!(st.rule==='renju'&&st.turn===1&&oForbid(st.b.slice(),p)))return{p}}return oBest(st,4)})}
 function oEvalPos(st){if(RF.fail)return null;if(!st.n)return{wr:.5,best:{p:112}};
   return RF.ask({rule:st.rule==='renju'?4:0,ms:5000,nodes:8000,stones:st.h.map(([x,y,c])=>[x,y,c===st.turn?1:2])},20000).then(r=>{if(!r||r.x==null)return null;
@@ -95,5 +96,5 @@ Games.omok={id:'omok',name:'오목',desc:'돌 다섯 개를 먼저 잇는 게임
   options:[{k:'rule',label:'규칙',ch:[['renju','렌주룰'],['free','자유룰']],def:'renju'},{k:'num',label:'수순 번호',ch:[[0,'끔'],[1,'켬']],def:0}],
   icon:'<svg viewBox="0 0 40 40"><rect width="40" height="40" rx="6" fill="#dcb35c"/><g fill="#111"><circle cx="8" cy="32" r="3.6"/><circle cx="14" cy="26" r="3.6"/><circle cx="20" cy="20" r="3.6"/><circle cx="26" cy="14" r="3.6"/><circle cx="32" cy="8" r="3.6"/></g><circle cx="26" cy="26" r="3.6" fill="#fff"/><circle cx="14" cy="14" r="3.6" fill="#fff"/></svg>',
   rules:'<li>흑이 먼저, 번갈아 돌을 하나씩 놓아요.</li><li>가로·세로·대각선으로 다섯 개를 먼저 이으면 이겨요.</li><li>렌주룰: 먼저 두는 흑이 유리해서 흑만 3-3, 4-4, 6목을 둘 수 없어요. 빨간 ✕가 그 자리예요.</li><li>자유룰: 금지 자리 없이 다섯 개 이상 이으면 이겨요.</li><li>자리를 한 번 누르면 미리 보이고, 한 번 더 누르면 놓여요.</li>',
-  start:(ctx,o,r)=>(o.mode==='ai'&&o.level>=3&&RF.start(),TurnGame(R,ctx,o,r))};
+  start:(ctx,o,r)=>(o.mode==='ai'&&RF.start(),TurnGame(R,ctx,o,r))};
 }

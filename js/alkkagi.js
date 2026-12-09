@@ -11,14 +11,15 @@ function akStep(S,dt){let moving=false;
   return moving}
 function akSim(S,i,vx,vy){const T=S.map(s=>({...s}));T[i].vx=vx;T[i].vy=vy;let n=0;while(akStep(T,1/60)&&n++<600);return T}
 function akEval(T,me){let v=0;for(const s of T){const mine=s.c===me;if(s.out)v+=mine?-12:10;else v+=(mine?1:-1)*Math.min(s.x,s.y,100-s.x,100-s.y,20)*.08}return v}
-function akAI(S,me,lv){const mine=[],opp=[];S.forEach((s,i)=>{if(!s.out)(s.c===me?mine:opp).push(i)});
-  const sig=[.3,.16,.08,.04,.012][lv],g=()=>(Math.random()+Math.random()+Math.random()-1.5)*1.15;let best;
-  if(lv<2){const i=mine[Math.random()*mine.length|0];let j=opp[0],bd=1e9;
-    for(const k of opp){const d=Math.hypot(S[k].x-S[i].x,S[k].y-S[i].y)*(lv?1:Math.random()+.5);if(d<bd){bd=d;j=k}}
-    best={i,a:Math.atan2(S[j].y-S[i].y,S[j].x-S[i].x),p:.5+Math.random()*.5}}
-  else{let bv=-1e9;for(const i of mine)for(const j of opp){const a0=Math.atan2(S[j].y-S[i].y,S[j].x-S[i].x);
-      for(const da of[0,-.05,.05])for(const p of[.45,.7,1]){const v0=AVMAX*Math.sqrt(p),a=a0+da,v=akEval(akSim(S,i,Math.cos(a)*v0,Math.sin(a)*v0),me)+Math.random()*.2;if(v>bv){bv=v;best={i,a,p}}}}}
-  const a=best.a+g()*sig,v0=AVMAX*Math.sqrt(best.p);return{i:best.i,vx:Math.cos(a)*v0,vy:Math.sin(a)*v0}}
+/* 단계마다 살펴보는 슛 후보 수만 다르고, 조준은 흔들지 않는다 */
+const AKL=[[1,[0],[.7]],[2,[0],[.7]],[3,[0],[.5,.8]],[5,[0],[.5,.8]],[8,[0,-.04,.04],[.5,.8]],[12,[0,-.04,.04],[.45,.7,1]],
+  [20,[0,-.04,.04],[.45,.7,1]],[30,[0,-.05,-.025,.025,.05],[.45,.7,1]],[45,[0,-.05,-.025,.025,.05],[.35,.55,.75,1]],[999,[0,-.06,-.03,.03,.06],[.35,.55,.75,1]]];
+function akAI(S,me,lv){const[K,das,ps]=AKL[lv]||AKL[9],pairs=[];
+  S.forEach((a,i)=>{if(a.out||a.c!==me)return;S.forEach((b,j)=>{if(!b.out&&b.c!==me)pairs.push({i,j,d:Math.hypot(b.x-a.x,b.y-a.y)})})});
+  pairs.sort((x,y)=>x.d-y.d);let best=null,bv=-1e9;
+  for(const{i,j}of pairs.slice(0,K)){const a0=Math.atan2(S[j].y-S[i].y,S[j].x-S[i].x);
+    for(const da of das)for(const p of ps){const v0=AVMAX*Math.sqrt(p),a=a0+da,v=akEval(akSim(S,i,Math.cos(a)*v0,Math.sin(a)*v0),me);if(v>bv){bv=v;best={i,a,v0}}}}
+  return{i:best.i,vx:Math.cos(best.a)*best.v0,vy:Math.sin(best.a)*best.v0}}
 Games.alkkagi={id:'alkkagi',name:'알까기',desc:'돌을 튕겨 상대 돌을 밀어내는 게임',sides:['흑(선)','백'],aspect:'1',
   options:[{k:'cnt',label:'돌 개수',ch:[[5,'5개'],[7,'7개']],def:5}],
   icon:'<svg viewBox="0 0 40 40"><rect width="40" height="40" rx="6" fill="#d9b46a"/><circle cx="12" cy="28" r="6" fill="#111"/><circle cx="27" cy="13" r="6" fill="#fff"/><path d="M16 24l6-6" stroke="#3aa0ff" stroke-width="2" stroke-dasharray="2 2"/></svg>',
@@ -76,7 +77,7 @@ Games.alkkagi={id:'alkkagi',name:'알까기',desc:'돌을 튕겨 상대 돌을 �
     return{
       undo(){if(!(phase==='aim'||over)||snaps.length<2)return;snaps.pop();while(ai&&snaps.length>1&&snaps[snaps.length-1].turn!==human)snaps.pop();
         const t=snaps[snaps.length-1];S=t.S.map(s=>({...s}));turn=t.turn;over=null;phase='aim';hintShot=null;ctx.help('한 수 물렀어요.');save();ui();draw();if(!mine())aiGo()},
-      hint(){if(phase!=='aim'||over||!mine())return;hintShot=akAI(S,turn,4);ctx.help('파란 화살표가 추천하는 방향이에요.');draw()},
+      hint(){if(phase!=='aim'||over||!mine())return;hintShot=akAI(S,turn,9);ctx.help('파란 화살표가 추천하는 방향이에요.');draw()},
       restart(){Store.del('save-alkkagi');init()},review(){},
       destroy(){dead=true;cancelAnimationFrame(raf);clearTimeout(timer);ro.disconnect()},
       inProgress:()=>snaps.length>1&&!over}}};

@@ -37,37 +37,10 @@ function bkHeur(st,noise){const n=st.n,N=n*n,b=st.b,c=st.turn,o=3-c,{nb}=bkN(n),
     if(open&&!near&&!contact)s+=3;
     out.push({p,s:s+Math.random()*noise})}
   out.sort((x,y)=>y.s-x.s);return out}
-const MK=new Int32Array(361),STK=new Int16Array(400);let MGEN=0;
-function mcNoLib(b,p,nb){const c=b[p];MGEN++;let sp=0;STK[sp++]=p;MK[p]=MGEN;
-  while(sp){const a=nb[STK[--sp]];for(let i=0;i<a.length;i++){const q=a[i],v=b[q];if(v===0)return false;if(v===c&&MK[q]!==MGEN){MK[q]=MGEN;STK[sp++]=q}}}
-  return true}
-function mcRemove(b,p,nb){const c=b[p];let sp=0,k=1;STK[sp++]=p;b[p]=0;
-  while(sp){const a=nb[STK[--sp]];for(let i=0;i<a.length;i++){const q=a[i];if(b[q]===c){b[q]=0;k++;STK[sp++]=q}}}
-  return k}
-function mcPlayout(b,n,turn,ko){const N=n*n,{nb,dg}=bkN(n);let c=turn,passes=0;
-  for(let t=0;t<N*3&&passes<2;t++){const o=3-c,st=(Math.random()*N)|0;let done=false;
-    for(let k=0;k<N;k++){let p=st+k;if(p>=N)p-=N;if(b[p]||p===ko)continue;const a=nb[p];
-      let eye=true;for(let i=0;i<a.length;i++)if(b[a[i]]!==c){eye=false;break}
-      if(eye){const d=dg[p];let bad=0;for(let i=0;i<d.length;i++)if(b[d[i]]===o)bad++;if(a.length<4?bad===0:bad<2)continue}
-      b[p]=c;let cap=0,cp=-1;for(let i=0;i<a.length;i++){const q=a[i];if(b[q]===o&&mcNoLib(b,q,nb)){cap+=mcRemove(b,q,nb);cp=q}}
-      if(!cap&&mcNoLib(b,p,nb)){b[p]=0;continue}
-      ko=cap===1?cp:-1;done=true;break}
-    if(done)passes=0;else{passes++;ko=-1}
-    c=o}
-  let d=-KOMI;for(let p=0;p<N;p++){const v=b[p];if(v===1)d++;else if(v===2)d--;else{const a=nb[p];let m=0;for(let i=0;i<a.length;i++)m|=b[a[i]];if(m===1)d++;else if(m===2)d--}}
-  return d>0?1:2}
-function bkMC(st,top,ms){const n=st.n,me=st.turn,buf=new Int8Array(n*n),end=Date.now()+ms;let tot=0;
-  const ch=top.map(x=>{const ns=bkPlay(st,x.p);return{p:x.p,b:Int8Array.from(ns.b),ko:ns.ko,w:0,v:0,pr:x.s}});
-  const mx=Math.max(...ch.map(c=>c.pr)),mn=Math.min(...ch.map(c=>c.pr));
-  while(Date.now()<end)for(let it=0;it<8;it++){let bc=ch[0],bu=-1;
-    for(const c of ch){const u=c.v?c.w/c.v+Math.sqrt(1.2*Math.log(tot+1)/c.v)+.3*(c.pr-mn)/(mx-mn+1e-9)/Math.sqrt(c.v):1e9;if(u>bu){bu=u;bc=c}}
-    buf.set(bc.b);if(mcPlayout(buf,n,3-me,bc.ko)===me)bc.w++;bc.v++;tot++}
-  let b=ch[0];for(const c of ch)if(c.v>b.v)b=c;return b.p}
-function bkAI(st,lv){const n=st.n,me=st.turn,sc=bkScore(st.b,n).s,diff=(sc[1]-sc[2]-KOMI)*(me===1?1:-1);
+/* 엔진이 없을 때의 대역: 규칙 기반, 무작위 없음 */
+function bkAI(st){const n=st.n,me=st.turn,sc=bkScore(st.b,n).s,diff=(sc[1]-sc[2]-KOMI)*(me===1?1:-1);
   if(st.pass===1&&diff>0)return{pass:true};
-  const good=bkHeur(st,[30,14,5,2,2][lv]).filter(x=>x.s>-8);if(!good.length)return{pass:true};
-  if(lv>=3&&n<19&&good.length>1){const K=n===9?(lv===4?14:10):8,ms=n===9?(lv===4?1500:600):(lv===4?1800:900);return{p:bkMC(st,good.slice(0,K),ms)}}
-  return{p:good[0].p}}
+  const good=bkHeur(st,0).filter(x=>x.s>-8);return good.length?{p:good[0].p}:{pass:true}}
 /* 카타고 연결 (중급 이상과 힌트에 사용) */
 const KG={w:null,fail:false,seq:0,pend:new Map()};
 function kgFail(){KG.fail=true;for(const f of KG.pend.values())f(null);KG.pend.clear()}
@@ -75,15 +48,12 @@ function kgStart(){if(KG.w||KG.fail)return;try{KG.w=new Worker('js/kgworker.js')
   KG.w.onmessage=e=>{const d=e.data;if(d.ready===false){kgFail();return}if(d.id){const f=KG.pend.get(d.id);KG.pend.delete(d.id);if(f)f(d.r)}};
   KG.w.onerror=kgFail}
 function kgAsk(q){kgStart();return new Promise(res=>{if(KG.fail)return res(null);const id=++KG.seq;KG.pend.set(id,res);KG.w.postMessage({id,q})})}
-function bkSmart(st,lv){if(lv<2||KG.fail||typeof Worker==='undefined')return bkAI(st,lv);
-  const q={size:19,komi:KOMI,rules:'chinese',moves:st.h,visits:[0,0,4,12,40][lv],maxTime:[0,0,3,5,8][lv],continue:false};
-  if(lv===2){q.rootPolicyTemperature=1.6;q.wideRootNoise=.1}
-  return kgAsk(q).then(r=>{if(!r||r.error||!r.moveInfos||!r.moveInfos.length)return bkAI(st,2);
-    const ms=r.moveInfos.slice().sort((a,b)=>a.order-b.order);let m=ms[0];
-    if(lv===2&&ms.length>1&&Math.random()<.5)m=ms[1+(Math.random()*Math.min(2,ms.length-1)|0)];
-    if(m.move==='pass')return{pass:true};
-    const p=(19-parseInt(m.move.slice(1)))*19+'ABCDEFGHJKLMNOPQRST'.indexOf(m.move[0]);
-    return p>=0&&p<361&&bkPlay(st,p)?{p}:bkAI(st,2)})}
+/* 단계마다 생각하는 양(방문 수)만 다르고, 언제나 찾은 수 가운데 가장 좋은 수를 둔다 */
+const BKV=[2,3,5,8,14,24,40,64,100,160];
+function bkSmart(st,lv){if(KG.fail||typeof Worker==='undefined')return bkAI(st);
+  return kgAsk({size:19,komi:KOMI,rules:'chinese',moves:st.h,visits:BKV[lv]||160,maxTime:10,continue:false}).then(r=>{
+    if(!r||r.error||!r.moveInfos||!r.moveInfos.length)return bkAI(st);
+    return bkParse(st,r.moveInfos.slice().sort((a,b)=>a.order-b.order)[0].move)||bkAI(st)})}
 const bkName=p=>'ABCDEFGHJKLMNOPQRST'[p%19]+(19-(p/19|0));
 function bkParse(st,mv){if(mv==='pass')return{pass:true};const p=(19-parseInt(mv.slice(1)))*19+'ABCDEFGHJKLMNOPQRST'.indexOf(mv[0]);return p>=0&&p<361&&bkPlay(st,p)?{p}:null}
 function bkEvalPos(st){if(KG.fail)return null;return kgAsk({size:19,komi:KOMI,rules:'chinese',moves:st.h,visits:6,continue:false}).then(r=>{if(!r||r.error||!r.rootInfo)return null;
@@ -128,5 +98,5 @@ Games.baduk={id:'baduk',name:'바둑',desc:'돌로 집을 짓는 게임',sides:[
   options:[{k:'num',label:'수순 번호',ch:[[0,'끔'],[1,'켬']],def:0}],
   icon:'<svg viewBox="0 0 40 40"><rect width="40" height="40" rx="6" fill="#dcb35c"/><path d="M10 4v32M20 4v32M30 4v32M4 10h32M4 20h32M4 30h32" stroke="#3b2a1a" stroke-width=".8"/><circle cx="20" cy="20" r="4.6" fill="#111"/><circle cx="30" cy="20" r="4.6" fill="#fff"/><circle cx="20" cy="10" r="4.6" fill="#fff"/><circle cx="10" cy="30" r="4.6" fill="#111"/></svg>',
   rules:'<li>흑이 먼저, 번갈아 선이 만나는 곳에 돌을 놓아요.</li><li>상대 돌의 사방을 모두 막으면 따낼 수 있어요. 빨간 테두리는 한 수만 더 두면 잡히는 돌(단수)이에요.</li><li>놓자마자 잡히는 자리, 방금 따낸 자리를 바로 되따내는 자리(패)는 둘 수 없어요.</li><li>둘 다 "한 수 쉼"을 누르면 끝나고, 돌과 집을 세어 많은 쪽이 이겨요. 백은 덤 6.5를 받아요.</li><li>끝내기 전에 죽은 돌은 직접 따내 주세요.</li>',
-  start:(ctx,o,r)=>(o.mode==='ai'&&o.level>=2&&kgStart(),TurnGame(R,ctx,o,r&&r.opts.size&&r.opts.size!==19?null:r))};
+  start:(ctx,o,r)=>(o.mode==='ai'&&kgStart(),TurnGame(R,ctx,o,r&&r.opts.size&&r.opts.size!==19?null:r))};
 }

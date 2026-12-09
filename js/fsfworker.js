@@ -22,9 +22,9 @@ async function loadFSF(bytes,onLine){
 let cmd=null,lines=[];
 const boot=(async()=>{const bytes=await(await fetch('../fsf/fsf.wasm')).arrayBuffer();
   cmd=await loadFSF(bytes,l=>lines.push(l));
-  cmd('setoption name UCI_Variant value janggicasual');cmd('setoption name Use NNUE value false')})();
+  cmd('setoption name UCI_Variant value janggicasual');cmd('setoption name Use NNUE value false');cmd('setoption name Skill Level value 20')})();
 boot.then(()=>postMessage({ready:true}),()=>postMessage({ready:false}));
-function ask(q){cmd('setoption name Skill Level value '+q.skill);cmd('position fen '+q.fen);lines=[];cmd('go movetime '+q.ms);
+function ask(q){cmd('position fen '+q.fen);lines=[];cmd('go '+(q.depth?'depth '+q.depth+' ':'')+'movetime '+q.ms);
   let sc=null,best=null;for(const l of lines){let m;if((m=/score (cp|mate) (-?\d+)/.exec(l)))sc={t:m[1],v:+m[2]};if((m=/^bestmove (\S+)/.exec(l)))best=m[1]}
   return{best,sc}}
 onmessage=async e=>{let r=null;try{await boot;r=ask(e.data.q)}catch(err){r={err:String(err)}}postMessage({id:e.data.id,r})};

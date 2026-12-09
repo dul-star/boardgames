@@ -83,7 +83,6 @@ function chUnsafe(st,m){const n=make(st,m),me=st.turn,p=n.b[m.t],t=p.toUpperCase
 const GL={K:'♚',Q:'♛',R:'♜',B:'♝',N:'♞',P:'♟'};
 const NAME={K:'킹',Q:'퀸',R:'룩',B:'비숍',N:'나이트',P:'폰'};
 const HOW={K:'모든 방향으로 한 칸. 잡히면 지는 말이에요.',Q:'가로·세로·대각선으로 원하는 만큼.',R:'가로·세로로 원하는 만큼.',B:'대각선으로 원하는 만큼.',N:'L자로 이동. 다른 말을 뛰어넘어요.',P:'앞으로 한 칸(처음엔 두 칸). 잡을 땐 앞 대각선.'};
-const LV=[[1,220],[2,70],[2,0],[3,0],[6,0]];
 const glyph=p=>`<span class="pc ${col(p)}">${GL[p.toUpperCase()]}︎</span>`;
 const sqn=s=>'abcdefgh'[s&7]+(8-(s>>3));
 const key=st=>st.b.map(p=>p||'.').join('')+st.turn+(st.cs.K?1:0)+(st.cs.Q?1:0)+(st.cs.k?1:0)+(st.cs.q?1:0)+st.ep;
@@ -93,18 +92,20 @@ function sfDone(v){const f=SF.res;SF.res=null;if(f)f(v)}
 function sfStart(){if(SF.w||SF.fail)return;if(typeof Worker==='undefined'){SF.fail=true;return}
   try{SF.w=new Worker('sf/stockfish-19-lite-single.js')}catch(e){SF.fail=true;return}
   SF.w.onmessage=e=>{const l=String(e.data);let m;if((m=/score (cp|mate) (-?\d+)/.exec(l)))SF.sc={t:m[1],v:+m[2]};if((m=/^bestmove (\S+)/.exec(l)))sfDone({best:m[1],sc:SF.sc})};
-  SF.w.onerror=()=>{SF.fail=true;sfDone(null)};SF.w.postMessage('uci')}
-function sfAsk(fen,skill,ms){sfStart();return new Promise(res=>{if(SF.fail)return res(null);sfDone(null);SF.res=res;SF.sc=null;
-  SF.w.postMessage('setoption name Skill Level value '+skill);SF.w.postMessage('position fen '+fen);SF.w.postMessage('go movetime '+ms);
+  SF.w.onerror=()=>{SF.fail=true;sfDone(null)};SF.w.postMessage('uci');SF.w.postMessage('setoption name Skill Level value 20')}
+function sfAsk(fen,depth,ms){sfStart();return new Promise(res=>{if(SF.fail)return res(null);sfDone(null);SF.res=res;SF.sc=null;
+  SF.w.postMessage('position fen '+fen);SF.w.postMessage('go '+(depth?'depth '+depth+' ':'')+'movetime '+ms);
   setTimeout(()=>{if(SF.res===res){SF.fail=true;sfDone(null)}},ms+15000)})}
 function chFEN(st){let s='';for(let r=0;r<8;r++){let e=0;for(let c=0;c<8;c++){const p=st.b[r*8+c];if(p){if(e){s+=e;e=0}s+=p}else e++}if(e)s+=e;if(r<7)s+='/'}
   const cs=(st.cs.K?'K':'')+(st.cs.Q?'Q':'')+(st.cs.k?'k':'')+(st.cs.q?'q':'');
   return`${s} ${st.turn} ${cs||'-'} ${st.ep>=0?sqn(st.ep):'-'} ${st.half} ${st.full}`}
 function chUci(st,u){if(!u||u.length<4)return null;const f=(8-+u[1])*8+u.charCodeAt(0)-97,t=(8-+u[3])*8+u.charCodeAt(2)-97,pr=u[4]?u[4].toUpperCase():null;
   return legal(st).find(m=>m.f===f&&m.t===t&&(m.pr||null)===pr)||null}
-function chSmart(st,lv){const own=()=>chBest(st,LV[lv][0],LV[lv][1],1200);if(lv<2||SF.fail)return own();
-  return sfAsk(chFEN(st),[0,0,0,8,20][lv],[0,0,150,500,1500][lv]).then(r=>(r&&chUci(st,r.best))||own())}
-function chEval(st){if(SF.fail)return null;return sfAsk(chFEN(st),20,120).then(r=>{if(!r)return null;let w=.5;if(r.sc)w=r.sc.t==='mate'?(r.sc.v>0?1:0):1/(1+Math.pow(10,-r.sc.v/400));
+/* 단계마다 생각하는 깊이만 다르고, 언제나 찾은 수 가운데 가장 좋은 수를 둔다 */
+const CHD=[1,2,3,4,5,6,8,10,13,16];
+function chSmart(st,lv){const d=CHD[lv]||16,own=()=>chBest(st,Math.min(d,5),0,1500);if(SF.fail)return own();
+  return sfAsk(chFEN(st),d,3000).then(r=>(r&&chUci(st,r.best))||own())}
+function chEval(st){if(SF.fail)return null;return sfAsk(chFEN(st),0,120).then(r=>{if(!r)return null;let w=.5;if(r.sc)w=r.sc.t==='mate'?(r.sc.v>0?1:0):1/(1+Math.pow(10,-r.sc.v/400));
   return{wr:st.turn==='w'?w:1-w,best:chUci(st,r.best)}})}
 const R={id:'chess',kind:'move',flips:true,sides:['흰색','검은색'],intro:'말을 누르면 갈 수 있는 칸이 표시돼요.',
   choiceTitle:'폰을 무엇으로 바꿀까요?',
@@ -148,5 +149,5 @@ const R={id:'chess',kind:'move',flips:true,sides:['흰색','검은색'],intro:'�
 Games.chess={id:'chess',name:'체스',desc:'상대 킹을 잡는 게임',sides:['흰색(선)','검은색'],options:[],hasHelp:true,puzzles:true,aspect:'1',
   icon:'<svg viewBox="0 0 40 40"><rect width="40" height="40" rx="6" fill="#b0835a"/><path d="M0 0h20v20H0zM20 20h20v20H20z" fill="#efd9b4"/><text x="20" y="30" font-size="26" text-anchor="middle" fill="#1b130e">♞</text></svg>',
   rules:'<li>말을 번갈아 한 번씩 움직여요. 흰색이 먼저예요.</li><li>상대 킹이 어디로도 피할 수 없게 공격하면(체크메이트) 이겨요.</li><li>말을 누르면 갈 수 있는 칸에 점이 보여요. 동그라미는 잡을 수 있는 말이에요.</li><li>빨간 점은 가면 손해 보고 잡히는 칸이에요.</li><li>폰이 끝줄에 닿으면 다른 말로 바꿀 수 있어요.</li>',
-  start:(ctx,o,r)=>((o.mode==='puz'||(o.mode==='ai'&&o.level>=2))&&sfStart(),TurnGame(R,ctx,o,r))};
+  start:(ctx,o,r)=>((o.mode==='puz'||o.mode==='ai')&&sfStart(),TurnGame(R,ctx,o,r))};
 }
