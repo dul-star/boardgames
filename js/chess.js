@@ -158,5 +158,5 @@ Games.chess={id:'chess',name:'체스',desc:'상대 킹을 잡는 게임',sides:[
   options:[{k:'tc',label:'시간',ch:[['f:180:2','3분+2초'],['f:600:5','10분+5초'],['f:900:10','15분+10초'],['none','없음']],def:'f:600:5'}],hasHelp:true,puzzles:true,aspect:'1',
   icon:'<svg viewBox="0 0 40 40"><rect width="40" height="40" rx="6" fill="#b0835a"/><path d="M0 0h20v20H0zM20 20h20v20H20z" fill="#efd9b4"/><text x="20" y="30" font-size="26" text-anchor="middle" fill="#1b130e">♞</text></svg>',
   rules:'<li>말을 번갈아 한 번씩 움직여요. 흰색이 먼저예요.</li><li>상대 킹이 어디로도 피할 수 없게 공격하면(체크메이트) 이겨요.</li><li>말을 누르면 갈 수 있는 칸에 점이 보여요. 동그라미는 잡을 수 있는 말이에요.</li><li>빨간 점은 가면 손해 보고 잡히는 칸이에요.</li><li>폰이 끝줄에 닿으면 다른 말로 바꿀 수 있어요.</li><li>국제체스연맹(FIDE) 규칙을 따라요. 같은 장면이 3번 나오거나 50수 동안 잡거나 폰을 움직이지 않으면 무승부를 청구할 수 있고, 5번·75수가 되면 자동으로 무승부예요.</li><li>시간이 다 되면 져요. 단 상대가 남은 말로 외통을 만들 수 없으면 무승부예요. 시간 제한이 있는 대국에서는 무르기와 힌트를 쓸 수 없어요.</li>',
-  start:(ctx,o,r)=>((o.mode==='puz'||o.mode==='ai')&&sfStart(),TurnGame(R,ctx,o,r))};
+  start:(ctx,o,r)=>(o.mode!=='pvp'&&sfStart(),TurnGame(R,ctx,o,r))};
 }

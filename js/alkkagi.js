@@ -20,7 +20,7 @@ function akAI(S,me,lv){const[K,das,ps]=AKL[lv]||AKL[9],pairs=[];
   for(const{i,j}of pairs.slice(0,K)){const a0=Math.atan2(S[j].y-S[i].y,S[j].x-S[i].x);
     for(const da of das)for(const p of ps){const v0=AVMAX*Math.sqrt(p),a=a0+da,v=akEval(akSim(S,i,Math.cos(a)*v0,Math.sin(a)*v0),me);if(v>bv){bv=v;best={i,a,v0}}}}
   return{i:best.i,vx:Math.cos(best.a)*best.v0,vy:Math.sin(best.a)*best.v0}}
-Games.alkkagi={id:'alkkagi',name:'알까기',desc:'돌을 튕겨 상대 돌을 밀어내는 게임',sides:['흑(선)','백'],aspect:'1',
+Games.alkkagi={id:'alkkagi',noOnline:true,name:'알까기',desc:'돌을 튕겨 상대 돌을 밀어내는 게임',sides:['흑(선)','백'],aspect:'1',
   options:[{k:'cnt',label:'돌 개수',ch:[[5,'5개'],[7,'7개']],def:5}],
   icon:'<svg viewBox="0 0 40 40"><rect width="40" height="40" rx="6" fill="#d9b46a"/><circle cx="12" cy="28" r="6" fill="#111"/><circle cx="27" cy="13" r="6" fill="#fff"/><path d="M16 24l6-6" stroke="#3aa0ff" stroke-width="2" stroke-dasharray="2 2"/></svg>',
   rules:'<li>번갈아 자기 돌 하나를 튕겨요. 흑이 먼저예요.</li><li>금색 테두리가 있는 돌이 지금 튕길 수 있는 돌이에요.</li><li>돌을 누른 채 뒤로 당겼다 놓으면 반대쪽으로 나가요. 화살표가 방향과 거리를 미리 보여 줘요.</li><li>판 밖으로 나간 돌은 사라져요. 내 돌이 나가도 사라져요.</li><li>상대 돌을 모두 밀어내면 이겨요.</li>',

@@ -1,0 +1,1 @@
+{"indexes":[{"collectionGroup":"queue","queryScope":"COLLECTION","fields":[{"fieldPath":"g","order":"ASCENDING"},{"fieldPath":"tc","order":"ASCENDING"},{"fieldPath":"match","order":"ASCENDING"},{"fieldPath":"ts","order":"ASCENDING"}]}],"fieldOverrides":[]}

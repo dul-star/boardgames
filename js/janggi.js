@@ -128,5 +128,5 @@ Games.janggi={id:'janggi',name:'장기',desc:'초와 한이 궁을 겨루는 게
   options:[{k:'tc',label:'시간',ch:[['b:300:30:3','5분+30초×3'],['b:600:30:3','10분+30초×3'],['b:1200:40:3','20분+40초×3'],['none','없음']],def:'b:600:30:3'},{k:'form',label:'상차림',ch:[['NEEN','마상상마'],['ENNE','상마마상'],['ENEN','상마상마'],['NENE','마상마상']],def:'NEEN'},{k:'glyph',label:'말 글자',ch:[['han','한자'],['kor','한글']],def:'han'}],
   icon:'<svg viewBox="0 0 40 40"><rect width="40" height="40" rx="6" fill="#e3c58c"/><polygon points="29.2,23.8 23.8,29.2 16.2,29.2 10.8,23.8 10.8,16.2 16.2,10.8 23.8,10.8 29.2,16.2" fill="#f6e7c6" stroke="#c0261c" stroke-width="1.6"/><text x="20" y="25" font-size="13" font-weight="700" text-anchor="middle" fill="#c0261c">車</text></svg>',
   rules:'<li>초가 먼저 두고, 번갈아 말을 하나씩 움직여요.</li><li>상대 궁이 어디로도 피할 수 없게 공격하면(외통) 이겨요.</li><li>궁과 사는 궁성(X자 선이 있는 곳) 안에서만 움직여요. 초록 점은 갈 수 있는 자리, 빨간 점은 가면 손해 보고 잡히는 자리예요.</li><li>점수: 차 13, 포 7, 마 5, 상 3, 사 3, 졸·병 2. 한은 덤 1.5점을 받아요(초 72 : 한 73.5).</li><li>빅장: 두 궁이 사이에 아무것도 없이 마주 보면, 다음 사람이 풀어야 해요. 풀지 않으면 점수로 승부를 가려요.</li><li>장군이 아닐 때는 한 수 쉴 수 있어요. 둘 다 연달아 쉬면 점수로 가려요.</li><li>같은 장면을 세 번째로 만드는 수는 둘 수 없어요. 단 양쪽 모두 30점 미만이면 반복 시 무승부예요.</li><li>시간 제한이 있는 대국에서는 무르기와 힌트를 쓸 수 없어요.</li>',
-  start:(ctx,o,r)=>((o.mode==='puz'||o.mode==='ai')&&FSF.start(),TurnGame(R,ctx,o,r))};
+  start:(ctx,o,r)=>(o.mode!=='pvp'&&FSF.start(),TurnGame(R,ctx,o,r))};
 }

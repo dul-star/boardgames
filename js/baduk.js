@@ -124,5 +124,5 @@ Games.baduk={id:'baduk',name:'바둑',desc:'돌로 집을 짓는 게임',sides:[
   options:[{k:'tc',label:'시간',ch:[['b:600:30:3','10분+30초×3'],['b:1200:30:3','20분+30초×3'],['b:3600:60:5','1시간+1분×5'],['none','없음']],def:'b:1200:30:3'},{k:'num',label:'수순 번호',ch:[[0,'끔'],[1,'켬']],def:0}],
   icon:'<svg viewBox="0 0 40 40"><rect width="40" height="40" rx="6" fill="#dcb35c"/><path d="M10 4v32M20 4v32M30 4v32M4 10h32M4 20h32M4 30h32" stroke="#3b2a1a" stroke-width=".8"/><circle cx="20" cy="20" r="4.6" fill="#111"/><circle cx="30" cy="20" r="4.6" fill="#fff"/><circle cx="20" cy="10" r="4.6" fill="#fff"/><circle cx="10" cy="30" r="4.6" fill="#111"/></svg>',
   rules:'<li>흑이 먼저, 번갈아 선이 만나는 곳에 돌을 놓아요.</li><li>상대 돌의 사방을 모두 막으면 따낼 수 있어요. 빨간 테두리는 한 수만 더 두면 잡히는 돌(단수)이에요.</li><li>놓자마자 잡히는 자리, 방금 따낸 자리를 바로 되따내는 자리(패)는 둘 수 없어요.</li><li>한국기원 규칙을 따라요. 둘 다 연달아 "한 수 쉼"을 누르면 계가해요. 죽은 돌이 표시되면 눌러서 고친 뒤 "계가 확정"을 누르세요. 의견이 다르면 "이어 두기"로 다시 둘 수 있어요.</li><li>점수는 집(둘러싼 빈 곳) + 따낸 돌 + 죽은 돌이에요. 백은 덤 6.5집을 받아요.</li><li>시간을 다 쓰면 초읽기(예: 30초 3회)로 넘어가고, 초읽기를 모두 쓰면 시간패예요. 시간 제한이 있는 대국에서는 무르기와 힌트를 쓸 수 없어요.</li><li>끝내기 전에 죽은 돌은 직접 따내 주세요.</li>',
-  start:(ctx,o,r)=>(o.mode==='ai'&&kgStart(),TurnGame(R,ctx,o,r&&r.opts.size&&r.opts.size!==19?null:r))};
+  start:(ctx,o,r)=>(o.mode!=='pvp'&&kgStart(),TurnGame(R,ctx,o,r&&r.opts.size&&r.opts.size!==19?null:r))};
 }

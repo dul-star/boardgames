@@ -1,0 +1,35 @@
+rules_version = '2';
+// 보드게임 모음 — 파이어스토어 보안 규칙
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signed() { return request.auth != null; }
+    function only(keys) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys); }
+
+    // 내 기록·급수: 누구나 읽을 수 있고 고치는 건 본인만
+    match /users/{uid} {
+      allow read: if signed();
+      allow create: if signed() && request.auth.uid == uid && request.resource.data.name is string && request.resource.data.name.size() <= 20;
+      allow update: if signed() && request.auth.uid == uid && only(['name', 'r', 'n', 'w', 'l', 'd']);
+    }
+
+    // 매칭 대기열: 내 줄은 내가 만들고 지운다. 남은 짝을 지을 때 match 칸만 한 번 채울 수 있다.
+    match /queue/{uid} {
+      allow read: if signed();
+      allow create: if signed() && request.auth.uid == uid && request.resource.data.uid == uid && request.resource.data.match == null;
+      allow delete: if signed() && request.auth.uid == uid;
+      allow update: if signed() && request.auth.uid != uid && resource.data.match == null
+                    && only(['match']) && request.resource.data.match is string;
+    }
+
+    // 대국: 두 대국자만 읽고 쓴다. 수는 한 번에 하나씩만 더할 수 있고, 결과가 나면 잠긴다.
+    match /matches/{id} {
+      allow read: if signed() && request.auth.uid in resource.data.p;
+      allow create: if signed() && request.auth.uid in request.resource.data.p
+                    && request.resource.data.p.size() == 2 && request.resource.data.mv.size() == 0 && request.resource.data.res == null;
+      allow update: if signed() && request.auth.uid in resource.data.p && resource.data.res == null
+                    && only(['mv', 'res', 'offer'])
+                    && request.resource.data.mv.size() <= resource.data.mv.size() + 1
+                    && request.resource.data.mv.size() >= resource.data.mv.size();
+    }
+  }
+}
