@@ -44,7 +44,7 @@ function jS(st,d,a,b,ply){if((++J_N&1023)===0&&Date.now()>J_DL)throw 0;
   if(d<=0)return jQ(st,a,b,0);
   const ms=jGen(st);jOrder(ms);if(ms.length&&ms[0].k>=1e5)return 90000-ply;
   for(const m of ms){const v=-jS(jApply(st,m),d-1,-b,-a,ply+1);if(v>=b)return b;if(v>a)a=v}return a}
-function jBest(st,maxD,noise,ms){const L=jLegal(st);if(!L.length)return jCheck(st)?null:{pass:true};jOrder(L);J_DL=Date.now()+ms;let bm=L[0];
+function jBest(st,maxD,noise,ms,ok){const L=ok?jLegal(st).filter(ok):jLegal(st);if(!L.length)return jCheck(st)?null:{pass:true};jOrder(L);J_DL=Date.now()+ms;let bm=L[0];
   for(let d=1;d<=maxD;d++){try{let bv=-1e9,a=-1e9,cur=null;
       for(const m of L){const raw=-jS(jApply(st,m),d-1,-1e9,noise?1e9:-a,1),v=raw+(noise?Math.random()*noise:0);if(v>bv){bv=v;cur=m}if(raw>a)a=raw}
       bm=cur;if(bv>80000)break}catch(e){break}}
@@ -63,11 +63,28 @@ function jUci(st,u){const m=u&&/^([a-i])(\d+)([a-i])(\d+)$/.exec(u);if(!m)return
   const f=(10-+m[2])*9+m[1].charCodeAt(0)-97,t=(10-+m[4])*9+m[3].charCodeAt(0)-97;
   if(f===t)return jCheck(st)?null:{pass:true};
   const L=jLegal(st).find(x=>x.f===f&&x.t===t);return L?{f:L.f,t:L.t,cap:L.cap}:null}
+/* 대한장기협회식 규칙 도우미: 점수(한 덤 1.5), 빅장, 같은 장면 반복 금지 */
+const JPV={K:0,R:13,C:7,N:5,E:3,A:3,P:2};
+const jPts=(st,side)=>{let v=side?1.5:0;for(const p of st.b)if(p&&jMine(p,side))v+=JPV[p.toUpperCase()];return v};
+function jFace(b){const K=b.indexOf('K'),k=b.indexOf('k');if(K<0||k<0||K%9!==k%9)return false;for(let q=k+9;q<K;q+=9)if(b[q])return false;return true}
+const jKey=st=>st.b.map(p=>p||'.').join('')+st.turn;
+const jLow=st=>jPts(st,0)<30&&jPts(st,1)<30;
+/* 같은 장면을 세 번째로 만드는 수는 둘 수 없다(양쪽 모두 30점 미만이면 예외로 무승부) */
+function jRepBan(st,m){if(!st.keys||jLow(st))return false;const k=jKey(jApply(st,m));let n=0;for(const x of st.keys)if(x===k)n++;return n>=2}
+function jApplyR(st,m){const ns=jApply(st,m);ns.keys=(st.keys||[]).concat(jKey(ns));ns.face=jFace(ns.b);ns.bik=!!st.face&&ns.face;return ns}
+function jVerdict(st){
+  const pts=`초 ${jPts(st,0)} : 한 ${jPts(st,1)}`,byPts=why=>{const w=jPts(st,0)>jPts(st,1)?0:1;return{w,text:`${why} — ${pts}, ${w?'한':'초'} 승리`}};
+  if(!jLegal(st).length&&jCheck(st))return{w:1-st.turn,text:`외통! ${st.turn?'초':'한'} 승리`};
+  if(st.bik)return byPts('빅장');
+  if(st.pass>=2)return byPts('양쪽 모두 쉼');
+  if(jLow(st)&&st.keys){const k=jKey(st);let n=0;for(const x of st.keys)if(x===k)n++;if(n>=3)return{w:-1,text:'양쪽 30점 미만, 같은 장면 반복 — 무승부'}}
+  if(st.n>=400)return byPts('수 제한');
+  return null}
 /* 1~4단계는 직접 만든 컴퓨터(1~4수 앞), 5~10단계는 페어리 스톡피시(깊이 5~14).
    어느 단계든 찾은 수 가운데 가장 좋은 수를 두고, 일부러 실수하지 않는다. 경계는 맞대결로 정했다. */
 const JD=[5,6,8,10,12,14];
-function jSmart(st,lv){const own=d=>jBest(st,d,0,1500);if(lv<4)return own(lv+1);if(FSF.fail)return own(4);
-  return FSF.ask({fen:jFEN(st),depth:JD[lv-4]||14,ms:3000},20000).then(r=>(r&&jUci(st,r.best))||own(4))}
+function jSmart(st,lv){const ok=m=>!jRepBan(st,m),own=d=>jBest(st,d,0,1500,ok);if(lv<4)return own(lv+1);if(FSF.fail)return own(4);
+  return FSF.ask({fen:jFEN(st),depth:JD[lv-4]||14,ms:3000},20000).then(r=>{const m=r&&jUci(st,r.best);return m&&(m.pass||ok(m))?m:own(4)})}
 function jEngineEval(st){if(FSF.fail)return null;return FSF.ask({fen:jFEN(st),ms:120},20000).then(r=>{if(!r||!r.best)return null;let w=.5;if(r.sc)w=r.sc.t==='mate'?(r.sc.v>0?1:0):1/(1+Math.pow(10,-r.sc.v/400));
   return{wr:st.turn===0?w:1-w,best:jUci(st,r.best)}})}
 {
@@ -77,16 +94,11 @@ const HOW={K:'궁성 안에서 선을 따라 한 칸. 잡히면 져요.',A:'궁�
 const jname=p=>p==='P'?'졸':p==='p'?'병':NAME[p.toUpperCase()];
 const key=st=>st.b.map(p=>p||'.').join('')+st.turn;
 const R={id:'janggi',kind:'move',flips:true,sides:['초','한'],intro:'말을 누르면 갈 수 있는 자리가 표시돼요.',
-  init:o=>jInit(o.form),turn:st=>st.turn,
+  init:o=>{const st=jInit(o.form);st.keys=[jKey(st)];st.face=false;st.bik=false;return st},turn:st=>st.turn,
   owner:(st,s)=>{const p=st.b[s];return p?(p<'a'?0:1):-1},
-  legal:jLegal,apply:jApply,unsafe:jUnsafe,
-  alert:st=>jCheck(st)?'장군!':'',
-  verdict(st,states){
-    if(!jLegal(st).length&&jCheck(st))return{w:1-st.turn,text:`외통! ${st.turn?'초':'한'} 승리`};
-    if(st.pass>=2)return{w:-1,text:'양쪽 모두 쉬어 무승부'};
-    if(st.n>=400)return{w:-1,text:'수가 너무 길어져 무승부'};
-    const k=key(st);let n=0;for(const s of states)if(key(s)===k)n++;
-    return n>=4?{w:-1,text:'같은 장면이 반복되어 무승부'}:null},
+  legal:st=>jLegal(st).filter(m=>!jRepBan(st,m)),apply:jApplyR,unsafe:jUnsafe,
+  alert:st=>jCheck(st)?'장군!':st.face?'빅장!':'',
+  verdict:st=>jVerdict(st),
   ai:jSmart,evalPos:jEngineEval,bar:['#1f9a55','#d8402f'],
   extras:[{label:'한 수 쉼',ok:st=>!jCheck(st),move:()=>({pass:true})}],
   render(v){const st=v.st,f=v.flip,g=JG[v.opts.glyph==='kor'?'kor':'han'],X=c=>5+(f?8-c:c)*10,Y=r=>5+(f?9-r:r)*10;
@@ -111,10 +123,10 @@ const R={id:'janggi',kind:'move',flips:true,sides:['초','한'],intro:'말을 �
     return`<span><b>${st.turn?'한':'초'} ${jname(p)}</b> 이동${m.cap?` — ${jname(m.cap)}을(를) 잡았어요.`:''}</span>`},
   pieceHelp(st,s){const p=st.b[s];return`<span><b>${jname(p)}</b> ${HOW[p.toUpperCase()]}</span>`},
   get puzzles(){return(typeof PUZ!=='undefined'&&PUZ.janggi)||[]},
-  fromPuzzle:p=>({b:[...p.b].map(ch=>ch==='.'?null:ch),turn:p.s,pass:0,n:0})};
+  fromPuzzle:p=>{const st={b:[...p.b].map(ch=>ch==='.'?null:ch),turn:p.s,pass:0,n:0};st.keys=[jKey(st)];st.face=jFace(st.b);st.bik=false;return st}};
 Games.janggi={id:'janggi',name:'장기',desc:'초와 한이 궁을 겨루는 게임',sides:['초(선)','한'],hasHelp:true,puzzles:true,aspect:'9/10',
-  options:[{k:'form',label:'상차림',ch:[['NEEN','마상상마'],['ENNE','상마마상'],['ENEN','상마상마'],['NENE','마상마상']],def:'NEEN'},{k:'glyph',label:'말 글자',ch:[['han','한자'],['kor','한글']],def:'han'}],
+  options:[{k:'tc',label:'시간',ch:[['b:300:30:3','5분+30초×3'],['b:600:30:3','10분+30초×3'],['b:1200:40:3','20분+40초×3'],['none','없음']],def:'b:600:30:3'},{k:'form',label:'상차림',ch:[['NEEN','마상상마'],['ENNE','상마마상'],['ENEN','상마상마'],['NENE','마상마상']],def:'NEEN'},{k:'glyph',label:'말 글자',ch:[['han','한자'],['kor','한글']],def:'han'}],
   icon:'<svg viewBox="0 0 40 40"><rect width="40" height="40" rx="6" fill="#e3c58c"/><polygon points="29.2,23.8 23.8,29.2 16.2,29.2 10.8,23.8 10.8,16.2 16.2,10.8 23.8,10.8 29.2,16.2" fill="#f6e7c6" stroke="#c0261c" stroke-width="1.6"/><text x="20" y="25" font-size="13" font-weight="700" text-anchor="middle" fill="#c0261c">車</text></svg>',
-  rules:'<li>초가 먼저 두고, 번갈아 말을 하나씩 움직여요.</li><li>상대 궁이 어디로도 피할 수 없게 공격하면(외통) 이겨요.</li><li>궁과 사는 궁성(X자 선이 있는 곳) 안에서만 움직여요.</li><li>초록 점은 갈 수 있는 자리, 빨간 점은 가면 손해 보고 잡히는 자리예요.</li><li>둘 곳이 마땅치 않으면 한 수 쉴 수 있어요. 빅장·점수 판정은 아직 없어요.</li>',
+  rules:'<li>초가 먼저 두고, 번갈아 말을 하나씩 움직여요.</li><li>상대 궁이 어디로도 피할 수 없게 공격하면(외통) 이겨요.</li><li>궁과 사는 궁성(X자 선이 있는 곳) 안에서만 움직여요. 초록 점은 갈 수 있는 자리, 빨간 점은 가면 손해 보고 잡히는 자리예요.</li><li>점수: 차 13, 포 7, 마 5, 상 3, 사 3, 졸·병 2. 한은 덤 1.5점을 받아요(초 72 : 한 73.5).</li><li>빅장: 두 궁이 사이에 아무것도 없이 마주 보면, 다음 사람이 풀어야 해요. 풀지 않으면 점수로 승부를 가려요.</li><li>장군이 아닐 때는 한 수 쉴 수 있어요. 둘 다 연달아 쉬면 점수로 가려요.</li><li>같은 장면을 세 번째로 만드는 수는 둘 수 없어요. 단 양쪽 모두 30점 미만이면 반복 시 무승부예요.</li><li>시간 제한이 있는 대국에서는 무르기와 힌트를 쓸 수 없어요.</li>',
   start:(ctx,o,r)=>((o.mode==='puz'||o.mode==='ai')&&FSF.start(),TurnGame(R,ctx,o,r))};
 }

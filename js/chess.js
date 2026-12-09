@@ -114,13 +114,20 @@ const R={id:'chess',kind:'move',flips:true,sides:['흰색','검은색'],intro:'�
   owner:(st,s)=>{const p=st.b[s];return p?(p<'a'?0:1):-1},
   legal,apply:make,unsafe:chUnsafe,
   alert:st=>inCheck(st)?'체크!':'',
+  /* FIDE 규칙: 외통·스테일메이트·기물 부족은 즉시, 같은 장면 5번·75수는 자동 무승부(9.6), 3번·50수는 청구해야 무승부(9.2·9.3) */
   verdict(st,states){const ms=legal(st);
     if(!ms.length)return inCheck(st)?{w:st.turn==='w'?1:0,text:`체크메이트! ${st.turn==='w'?'검은색':'흰색'} 승리`}:{w:-1,text:'스테일메이트 — 무승부'};
-    if(st.half>=100)return{w:-1,text:'50수 규칙으로 무승부'};
     const left=st.b.filter(p=>p&&p.toUpperCase()!=='K');
-    if(!left.length||(left.length===1&&'NBnb'.includes(left[0])))return{w:-1,text:'남은 말로는 이길 수 없어 무승부'};
+    if(!left.length||(left.length===1&&'NBnb'.includes(left[0])))return{w:-1,text:'외통을 만들 수 없는 기물 — 무승부'};
+    if(st.half>=150)return{w:-1,text:'75수 규칙 — 무승부'};
     const k=key(st);let n=0;for(const s of states)if(key(s)===k)n++;
-    return n>=3?{w:-1,text:'같은 장면이 3번 나와 무승부'}:null},
+    return n>=5?{w:-1,text:'같은 장면 5번 — 무승부'}:null},
+  claim(st,states){const k=key(st);let n=0;for(const s of states)if(key(s)===k)n++;return n>=3?'같은 장면 3번':st.half>=100?'50수 규칙':null},
+  canOffer:()=>true,
+  /* 시간 초과(6.9): 이긴 쪽이 어떤 수로도 외통을 만들 수 없으면 무승부 */
+  flag(st,pid){const wc=pid===0?'b':'w',mine=st.b.filter(p=>p&&col(p)===wc&&p.toUpperCase()!=='K'),theirs=st.b.filter(p=>p&&col(p)!==wc&&p.toUpperCase()!=='K');
+    const cant=!mine.length||(mine.length===1&&'NBnb'.includes(mine[0])&&!theirs.length);
+    return cant?{w:-1,text:'시간 초과, 상대는 외통을 만들 수 없어 무승부'}:{w:1-pid,text:`시간 초과 — ${pid?'흰색':'검은색'} 승리`}},
   ai:chSmart,evalPos:chEval,bar:['#f5f0e6','#1b130e'],
   render(v){const st=v.st,f=v.flip,chk=inCheck(st)?kingSq(st.b,st.turn):-1;let h='<div class="cg">';
     for(let i=0;i<64;i++){const s=f?63-i:i,r=s>>3,c=s&7,p=st.b[s],m=v.targets.get(s);
@@ -147,8 +154,9 @@ const R={id:'chess',kind:'move',flips:true,sides:['흰색','검은색'],intro:'�
   choice:(st,m)=>glyph(st.turn==='w'?m.pr:m.pr.toLowerCase()),
   get puzzles(){return(typeof PUZ!=='undefined'&&PUZ.chess)||[]},
   fromPuzzle:p=>fromFEN(p.f)};
-Games.chess={id:'chess',name:'체스',desc:'상대 킹을 잡는 게임',sides:['흰색(선)','검은색'],options:[],hasHelp:true,puzzles:true,aspect:'1',
+Games.chess={id:'chess',name:'체스',desc:'상대 킹을 잡는 게임',sides:['흰색(선)','검은색'],
+  options:[{k:'tc',label:'시간',ch:[['f:180:2','3분+2초'],['f:600:5','10분+5초'],['f:900:10','15분+10초'],['none','없음']],def:'f:600:5'}],hasHelp:true,puzzles:true,aspect:'1',
   icon:'<svg viewBox="0 0 40 40"><rect width="40" height="40" rx="6" fill="#b0835a"/><path d="M0 0h20v20H0zM20 20h20v20H20z" fill="#efd9b4"/><text x="20" y="30" font-size="26" text-anchor="middle" fill="#1b130e">♞</text></svg>',
-  rules:'<li>말을 번갈아 한 번씩 움직여요. 흰색이 먼저예요.</li><li>상대 킹이 어디로도 피할 수 없게 공격하면(체크메이트) 이겨요.</li><li>말을 누르면 갈 수 있는 칸에 점이 보여요. 동그라미는 잡을 수 있는 말이에요.</li><li>빨간 점은 가면 손해 보고 잡히는 칸이에요.</li><li>폰이 끝줄에 닿으면 다른 말로 바꿀 수 있어요.</li>',
+  rules:'<li>말을 번갈아 한 번씩 움직여요. 흰색이 먼저예요.</li><li>상대 킹이 어디로도 피할 수 없게 공격하면(체크메이트) 이겨요.</li><li>말을 누르면 갈 수 있는 칸에 점이 보여요. 동그라미는 잡을 수 있는 말이에요.</li><li>빨간 점은 가면 손해 보고 잡히는 칸이에요.</li><li>폰이 끝줄에 닿으면 다른 말로 바꿀 수 있어요.</li><li>국제체스연맹(FIDE) 규칙을 따라요. 같은 장면이 3번 나오거나 50수 동안 잡거나 폰을 움직이지 않으면 무승부를 청구할 수 있고, 5번·75수가 되면 자동으로 무승부예요.</li><li>시간이 다 되면 져요. 단 상대가 남은 말로 외통을 만들 수 없으면 무승부예요. 시간 제한이 있는 대국에서는 무르기와 힌트를 쓸 수 없어요.</li>',
   start:(ctx,o,r)=>((o.mode==='puz'||o.mode==='ai')&&sfStart(),TurnGame(R,ctx,o,r))};
 }

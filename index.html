@@ -26,7 +26,7 @@ h1{font-size:26px;margin:14px 4px 6px}
 .status{font-size:18px;font-weight:700;text-align:center;min-height:26px}
 .status.check{color:#ff7a6b}.status.over{color:var(--gold)}
 .caps{font-size:14px;min-height:26px;display:flex;align-items:center;gap:2px;flex-wrap:wrap;padding:0 4px;color:var(--sub)}
-.caps .who{font-size:13px;margin-right:8px}.caps .pc{font-size:21px}
+.caps .who{font-size:13px;margin-right:8px}.clk{margin-left:auto;font:600 15px ui-monospace,monospace;padding:2px 8px;border-radius:6px;background:#0003;color:var(--sub)}.clk.run{background:#e8e8e8;color:#111}.clk.low{background:#eb5757;color:#fff}.caps .pc{font-size:21px}
 .st{display:inline-block;flex:none;width:16px;height:16px;border-radius:50%;margin-right:6px;vertical-align:-3px;box-shadow:0 1px 2px #0008}
 .st.b{background:radial-gradient(circle at 35% 30%,#666,#000)}.st.w{background:radial-gradient(circle at 35% 30%,#fff,#bbb)}
 .jd{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px}.jd.cho{background:#1f9a55}.jd.han{background:#d8402f}
@@ -102,6 +102,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
     <button id="undo">↶ 무르기</button>
     <button id="hintBtn">힌트</button>
     <span id="extras"></span>
+    <span id="duel"></span>
     <button id="newBtn" class="main">새 게임</button>
   </div>
 </div>
@@ -175,6 +176,8 @@ const ctx={boardEl:$('board'),onClick:null,
       g+=`<path d="M${(o.i/n*100).toFixed(2)} 0V40" stroke="#3aa0ff" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`;G_.innerHTML=g;G_.dataset.n=n;
       const cnt=s=>{let m=0,b=0;o.q.forEach((q,i)=>{if(i%2===s){if(q===4)m++;if(q===5)b++}});return`실수 ${m} · 악수 ${b}`};
       A.innerHTML=[0,1].map(s=>`<span>${o.names[s]} 정확도 <b>${o.acc[s]==null?'-':o.acc[s]+'%'}</b> · ${cnt(s)}</span>`).join('')}},
+  duel(list){const E=$('duel');E.innerHTML='';for(const x of list){const b=document.createElement('button');b.textContent=x.label;b.onclick=x.go;E.appendChild(b)}},
+  ask(q,yes,cb){ctx.choose(q,[yes,'취소'],i=>{if(i===0)cb()})},
   newLabel(t){$('newBtn').textContent=t}};
 function home(){if(cur)cur.destroy();cur=null;ctx.review(null);ctx.onClick=null;$('game').hidden=true;$('home').hidden=false;const st=Store.get('stats',{});
   $('cards').innerHTML=ORDER.map(id=>{const g=Games[id],s=st[id];return`<button class="card" data-id="${id}"><span class="ic">${g.icon}</span><span class="nm"><b>${g.name}</b><small>${g.desc}</small></span><span class="rec">${s?`${s.w}승 ${s.l}패`+(s.d?` ${s.d}무`:''):''}</span></button>`}).join('')}
