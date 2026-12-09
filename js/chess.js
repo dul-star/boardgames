@@ -88,22 +88,24 @@ const glyph=p=>`<span class="pc ${col(p)}">${GL[p.toUpperCase()]}︎</span>`;
 const sqn=s=>'abcdefgh'[s&7]+(8-(s>>3));
 const key=st=>st.b.map(p=>p||'.').join('')+st.turn+(st.cs.K?1:0)+(st.cs.Q?1:0)+(st.cs.k?1:0)+(st.cs.q?1:0)+st.ep;
 /* 스톡피시 연결 (중급 이상과 힌트·퍼즐에 사용) */
-const SF={w:null,fail:false,res:null};
+const SF={w:null,fail:false,res:null,sc:null};
 function sfDone(v){const f=SF.res;SF.res=null;if(f)f(v)}
 function sfStart(){if(SF.w||SF.fail)return;if(typeof Worker==='undefined'){SF.fail=true;return}
   try{SF.w=new Worker('sf/stockfish-19-lite-single.js')}catch(e){SF.fail=true;return}
-  SF.w.onmessage=e=>{const m=/^bestmove (\S+)/.exec(String(e.data));if(m)sfDone(m[1])};
+  SF.w.onmessage=e=>{const l=String(e.data);let m;if((m=/score (cp|mate) (-?\d+)/.exec(l)))SF.sc={t:m[1],v:+m[2]};if((m=/^bestmove (\S+)/.exec(l)))sfDone({best:m[1],sc:SF.sc})};
   SF.w.onerror=()=>{SF.fail=true;sfDone(null)};SF.w.postMessage('uci')}
-function sfAsk(fen,skill,ms){sfStart();return new Promise(res=>{if(SF.fail)return res(null);sfDone(null);SF.res=res;
+function sfAsk(fen,skill,ms){sfStart();return new Promise(res=>{if(SF.fail)return res(null);sfDone(null);SF.res=res;SF.sc=null;
   SF.w.postMessage('setoption name Skill Level value '+skill);SF.w.postMessage('position fen '+fen);SF.w.postMessage('go movetime '+ms);
   setTimeout(()=>{if(SF.res===res){SF.fail=true;sfDone(null)}},ms+15000)})}
 function chFEN(st){let s='';for(let r=0;r<8;r++){let e=0;for(let c=0;c<8;c++){const p=st.b[r*8+c];if(p){if(e){s+=e;e=0}s+=p}else e++}if(e)s+=e;if(r<7)s+='/'}
   const cs=(st.cs.K?'K':'')+(st.cs.Q?'Q':'')+(st.cs.k?'k':'')+(st.cs.q?'q':'');
   return`${s} ${st.turn} ${cs||'-'} ${st.ep>=0?sqn(st.ep):'-'} ${st.half} ${st.full}`}
+function chUci(st,u){if(!u||u.length<4)return null;const f=(8-+u[1])*8+u.charCodeAt(0)-97,t=(8-+u[3])*8+u.charCodeAt(2)-97,pr=u[4]?u[4].toUpperCase():null;
+  return legal(st).find(m=>m.f===f&&m.t===t&&(m.pr||null)===pr)||null}
 function chSmart(st,lv){const own=()=>chBest(st,LV[lv][0],LV[lv][1],1200);if(lv<2||SF.fail)return own();
-  return sfAsk(chFEN(st),[0,0,0,8,20][lv],[0,0,150,500,1500][lv]).then(u=>{if(!u)return own();
-    const f=(8-+u[1])*8+u.charCodeAt(0)-97,t=(8-+u[3])*8+u.charCodeAt(2)-97,pr=u[4]?u[4].toUpperCase():null;
-    return legal(st).find(m=>m.f===f&&m.t===t&&(m.pr||null)===pr)||own()})}
+  return sfAsk(chFEN(st),[0,0,0,8,20][lv],[0,0,150,500,1500][lv]).then(r=>(r&&chUci(st,r.best))||own())}
+function chEval(st){if(SF.fail)return null;return sfAsk(chFEN(st),20,120).then(r=>{if(!r)return null;let w=.5;if(r.sc)w=r.sc.t==='mate'?(r.sc.v>0?1:0):1/(1+Math.pow(10,-r.sc.v/400));
+  return{wr:st.turn==='w'?w:1-w,best:chUci(st,r.best)}})}
 const R={id:'chess',kind:'move',flips:true,sides:['흰색','검은색'],intro:'말을 누르면 갈 수 있는 칸이 표시돼요.',
   choiceTitle:'폰을 무엇으로 바꿀까요?',
   init:()=>fromFEN(START),turn:st=>st.turn==='w'?0:1,
@@ -117,7 +119,7 @@ const R={id:'chess',kind:'move',flips:true,sides:['흰색','검은색'],intro:'�
     if(!left.length||(left.length===1&&'NBnb'.includes(left[0])))return{w:-1,text:'남은 말로는 이길 수 없어 무승부'};
     const k=key(st);let n=0;for(const s of states)if(key(s)===k)n++;
     return n>=3?{w:-1,text:'같은 장면이 3번 나와 무승부'}:null},
-  ai:chSmart,
+  ai:chSmart,evalPos:chEval,bar:['#f5f0e6','#1b130e'],
   render(v){const st=v.st,f=v.flip,chk=inCheck(st)?kingSq(st.b,st.turn):-1;let h='<div class="cg">';
     for(let i=0;i<64;i++){const s=f?63-i:i,r=s>>3,c=s&7,p=st.b[s],m=v.targets.get(s);
       let cl='sq '+((r+c)%2?'d':'l');

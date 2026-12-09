@@ -84,6 +84,21 @@ function bkSmart(st,lv){if(lv<2||KG.fail||typeof Worker==='undefined')return bkA
     if(m.move==='pass')return{pass:true};
     const p=(19-parseInt(m.move.slice(1)))*19+'ABCDEFGHJKLMNOPQRST'.indexOf(m.move[0]);
     return p>=0&&p<361&&bkPlay(st,p)?{p}:bkAI(st,2)})}
+const bkName=p=>'ABCDEFGHJKLMNOPQRST'[p%19]+(19-(p/19|0));
+function bkParse(st,mv){if(mv==='pass')return{pass:true};const p=(19-parseInt(mv.slice(1)))*19+'ABCDEFGHJKLMNOPQRST'.indexOf(mv[0]);return p>=0&&p<361&&bkPlay(st,p)?{p}:null}
+function bkEvalPos(st){if(KG.fail)return null;return kgAsk({size:19,komi:KOMI,rules:'chinese',moves:st.h,visits:6,continue:false}).then(r=>{if(!r||r.error||!r.rootInfo)return null;
+  const ms=(r.moveInfos||[]).slice().sort((a,b)=>a.order-b.order);return{wr:r.rootInfo.winrate,best:ms.length?bkParse(st,ms[0].move):null}})}
+/* 힌트: 추천 수 세 곳과 승률 */
+function bkHint(st){if(KG.fail)return bkAI(st,2);return kgAsk({size:19,komi:KOMI,rules:'chinese',moves:st.h,visits:16,continue:false}).then(r=>{if(!r||r.error||!r.moveInfos||!r.moveInfos.length)return bkAI(st,2);
+  const ms=r.moveInfos.slice().sort((a,b)=>a.order-b.order).slice(0,3),me=st.turn===1,alts=[];
+  for(const x of ms){const m=bkParse(st,x.move);if(m)alts.push({m,wr:Math.round((me?x.winrate:1-x.winrate)*100)})}
+  if(!alts.length)return bkAI(st,2);const m=Object.assign({},alts[0].m);m.alts=alts.filter(a=>!a.m.pass).map(a=>a.m.p);
+  m.note='추천: '+alts.map((a,i)=>'①②③'[i]+' '+(a.m.pass?'한 수 쉼':bkName(a.m.p))+' '+a.wr+'%').join(' · ');return m})}
+/* 형세판단: 누구 땅이 될지와 집 차이 */
+function bkJudge(st,api){api.help('형세를 보는 중…');kgAsk({size:19,komi:KOMI,rules:'chinese',moves:st.h,visits:8,ownership:true,continue:false}).then(r=>{if(!r||r.error||!r.ownership){api.help('형세판단 엔진을 불러오지 못했어요.');return}
+  const mk=new Map();r.ownership.forEach((v,p)=>{const o=v>.5?1:v<-.5?2:0;if(o&&st.b[p]!==o)mk.set(p,o===1?'tb':'tw')});
+  const lead=r.rootInfo.scoreLead,wr=Math.round(r.rootInfo.winrate*100);
+  api.overlay(mk);api.help(`<span>${lead>=0?'흑':'백'}이 약 <b>${Math.abs(lead).toFixed(1)}집</b> 앞서요 · 흑 승률 ${wr}%</span>`)})}
 {
 const nm=c=>c===1?'흑':'백';
 const R={id:'baduk',kind:'place',sides:['흑','백'],intro:'번갈아 돌을 놓아 집을 더 많이 지으면 이겨요.',
@@ -93,14 +108,16 @@ const R={id:'baduk',kind:'place',sides:['흑','백'],intro:'번갈아 돌을 놓
   preview(st,p){const ns=bkPlay(st,p);if(!ns||ns.capd)return null;return bkGroup(ns.b,p,bkN(st.n).nb).libs.size===1?'여기 놓으면 바로 잡힐 수 있어요(단수). 한 번 더 누르면 놓아요.':null},
   apply(st,m){const ns=m.pass?bkPass(st):bkPlay(st,m.p);ns.h=st.h.concat([[st.turn===1?'B':'W',m.pass?-1:m.p%19,m.pass?-1:m.p/19|0]]);return ns},
   verdict(st){if(st.pass<2)return null;const s=bkScore(st.b,st.n).s,w=s[2]+KOMI;return{w:s[1]>w?0:1,text:`흑 ${s[1]} : 백 ${w} — ${s[1]>w?'흑':'백'} 승리`}},
-  ai:bkSmart,
-  extras:[{label:'한 수 쉼',ok:()=>true,move:()=>({pass:true})}],
+  ai:bkSmart,evalPos:bkEvalPos,hint:bkHint,bar:['#1b130e','#f5f0e6'],
+  extras:[{label:'형세',ok:()=>true,run:bkJudge},{label:'한 수 쉼',ok:()=>true,move:()=>({pass:true})}],
   render(v){const st=v.st,n=st.n,{nb}=bkN(n),marks=new Map();
     if(v.over){const t=bkScore(st.b,n).terr;for(let p=0;p<n*n;p++)if(t[p])marks.set(p,t[p]===1?'tb':'tw')}
     else if(v.help){const seen=new Set();for(let p=0;p<n*n;p++){if(!st.b[p]||seen.has(p))continue;const g=bkGroup(st.b,p,nb);for(const s of g.stones){seen.add(s);if(g.libs.size===1)marks.set(s,'atari')}}
       if(st.ko>=0)marks.set(st.ko,'x')}
-    if(v.hint&&!v.hint.pass)marks.set(v.hint.p,'hint');
-    return stoneBoardSVG(n,{get:p=>st.b[p],last:st.last,marks,ghost:v.sel>=0?{p:v.sel,c:st.turn}:null})},
+    if(v.overlay)for(const[p,t]of v.overlay)marks.set(p,t);
+    if(v.hint&&v.hint.alts)v.hint.alts.forEach((p,i)=>marks.set(p,'n'+(i+1)));else if(v.hint&&!v.hint.pass)marks.set(v.hint.p,'hint');
+    let nums=null;if(v.opts.num){nums=new Map();st.h.forEach(([c,x,y],i)=>{if(x>=0)nums.set(y*19+x,i+1)})}
+    return stoneBoardSVG(n,{get:p=>st.b[p],last:nums?-1:st.last,nums,marks,ghost:v.sel>=0?{p:v.sel,c:st.turn}:null})},
   info:(st,side)=>`<i class="st ${side?'w':'b'}"></i>따낸 돌 ${st.caps[side+1]}`,
   moveText(st,m){if(m.pass)return`<span>${nm(st.turn)}이 한 수 쉬었어요.${st.pass?'':' 둘 다 쉬면 집을 세요.'}</span>`;
     const ns=bkPlay(st,m.p),{nb}=bkN(st.n);let t='';
@@ -108,7 +125,7 @@ const R={id:'baduk',kind:'place',sides:['흑','백'],intro:'번갈아 돌을 놓
     else if(nb[m.p].some(q=>ns.b[q]===3-st.turn&&bkGroup(ns.b,q,nb).libs.size===1))t=' — 단수! 한 수 더 두면 따낼 수 있어요.';
     return`<i class="st ${st.turn===2?'w':'b'}"></i><span>${nm(st.turn)} 착수${t}</span>`}};
 Games.baduk={id:'baduk',name:'바둑',desc:'돌로 집을 짓는 게임',sides:['흑(선)','백'],hasHelp:true,aspect:'1',
-  options:[],
+  options:[{k:'num',label:'수순 번호',ch:[[0,'끔'],[1,'켬']],def:0}],
   icon:'<svg viewBox="0 0 40 40"><rect width="40" height="40" rx="6" fill="#dcb35c"/><path d="M10 4v32M20 4v32M30 4v32M4 10h32M4 20h32M4 30h32" stroke="#3b2a1a" stroke-width=".8"/><circle cx="20" cy="20" r="4.6" fill="#111"/><circle cx="30" cy="20" r="4.6" fill="#fff"/><circle cx="20" cy="10" r="4.6" fill="#fff"/><circle cx="10" cy="30" r="4.6" fill="#111"/></svg>',
   rules:'<li>흑이 먼저, 번갈아 선이 만나는 곳에 돌을 놓아요.</li><li>상대 돌의 사방을 모두 막으면 따낼 수 있어요. 빨간 테두리는 한 수만 더 두면 잡히는 돌(단수)이에요.</li><li>놓자마자 잡히는 자리, 방금 따낸 자리를 바로 되따내는 자리(패)는 둘 수 없어요.</li><li>둘 다 "한 수 쉼"을 누르면 끝나고, 돌과 집을 세어 많은 쪽이 이겨요. 백은 덤 6.5를 받아요.</li><li>끝내기 전에 죽은 돌은 직접 따내 주세요.</li>',
   start:(ctx,o,r)=>(o.mode==='ai'&&o.level>=2&&kgStart(),TurnGame(R,ctx,o,r&&r.opts.size&&r.opts.size!==19?null:r))};

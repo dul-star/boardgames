@@ -15,7 +15,7 @@
 [hidden]{display:none!important}
 body{margin:0;background:radial-gradient(ellipse at top,#3b2d23,var(--bg) 70%);color:var(--ink);font:16px/1.45 "Noto Sans KR",system-ui,sans-serif;min-height:100vh;user-select:none;-webkit-user-select:none;overflow-x:clip}
 .wrap{width:min(100%,560px);margin:0 auto;padding:12px 10px 24px;display:flex;flex-direction:column;gap:8px}
-#game{width:max(280px,min(100%,680px,calc(100dvh - 302px)))}#game.janggi{width:max(280px,min(100%,680px,calc((100dvh - 302px)*.9)))}
+#game{width:max(280px,min(100%,680px,calc(100dvh - 316px)))}#game.janggi{width:max(280px,min(100%,680px,calc((100dvh - 316px)*.9)))}
 h1{font-size:26px;margin:14px 4px 6px}
 .card{display:flex;align-items:center;gap:14px;text-align:left;padding:12px 14px;min-height:76px}
 .card .ic{flex:none;width:52px;height:52px}.card .ic svg{width:100%;height:100%;display:block;border-radius:8px}
@@ -59,7 +59,11 @@ button:active{transform:scale(.97)}button:disabled{opacity:.4}
 button.link{background:none;border:0;color:var(--sub);font-size:13px;text-decoration:underline;align-self:center;min-height:44px}
 button.main{background:#6b4a2e;border-color:#8a6340}
 button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
-#review button{min-height:38px}#rvPos{flex:1.4;text-align:center;align-self:center;color:var(--sub);font-size:14px}
+#review button{min-height:38px}
+.evalbar{height:8px;border-radius:4px;overflow:hidden;background:#888;box-shadow:0 0 0 1px #0006}.evalbar i{display:block;height:100%;transition:width .25s}
+.graph{height:48px;border-radius:8px;overflow:hidden;border:1px solid var(--line);cursor:pointer}.graph svg{width:100%;height:100%;display:block}
+.q{padding:1px 6px;border-radius:6px;color:#111}.q0{background:#7ed957}.q1{background:#a8e08a}.q2{background:#d9d9d9}.q3{background:#f5d76e}.q4{background:#f2994a}.q5{background:#eb5757;color:#fff}
+#anSum{justify-content:space-between;font-size:13px}#rvPos{flex:1.4;text-align:center;align-self:center;color:var(--sub);font-size:14px}
 .modal{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center;z-index:10;padding:16px}
 .modal.on{display:flex}
 .box{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px 16px 16px;width:min(100%,380px);max-height:92vh;overflow-y:auto}
@@ -87,9 +91,12 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
   <div class="top"><button id="back" aria-label="뒤로">←</button><div id="title"></div><button id="rulesBtn">규칙</button></div>
   <div id="status" class="status"></div>
   <div id="infoTop" class="caps"></div>
+  <div id="evalbar" class="evalbar" hidden><i></i></div>
   <div id="board" class="board"></div>
   <div id="infoBot" class="caps"></div>
-  <div id="review" class="row" hidden><button data-rv="first">⏮</button><button data-rv="-1">◀</button><span id="rvPos"></span><button data-rv="1">▶</button><button data-rv="last">⏭</button></div>
+  <div id="review" class="row" hidden><button data-rv="first">⏮</button><button data-rv="-1">◀</button><span id="rvPos"></span><button data-rv="1">▶</button><button data-rv="last">⏭</button><button id="anBtn" class="main">분석</button></div>
+  <div id="graph" class="graph" hidden></div>
+  <div id="anSum" class="caps" hidden></div>
   <div id="help" class="help"></div>
   <div class="row">
     <button id="undo">↶ 무르기</button>
@@ -157,16 +164,27 @@ const ctx={boardEl:$('board'),onClick:null,
   buttons(o){$('undo').disabled=!o.undo;$('hintBtn').disabled=!o.hint},
   extras(list){const E=$('extras');E.innerHTML='';for(const x of list){const b=document.createElement('button');b.textContent=x.label;b.disabled=!x.on;b.onclick=x.go;E.appendChild(b)}},
   choose(title,labels,cb){$('chTitle').textContent=title;$('choices').innerHTML=labels.map((l,i)=>`<button data-i="${i}">${l}</button>`).join('');chooseCb=cb;open('choose')},
-  review(o){$('review').hidden=!o;if(o)$('rvPos').textContent=o.i+' / '+o.n+' 수'},
+  review(o){$('review').hidden=!o;const G_=$('graph'),E=$('evalbar'),A=$('anSum');
+    if(!o){G_.hidden=E.hidden=A.hidden=true;return}
+    $('rvPos').textContent=o.i+' / '+o.n+' 수';$('anBtn').hidden=!o.can||o.an!=='none';
+    E.hidden=o.wr==null;if(o.wr!=null){E.style.background=o.bar[1];E.firstChild.style.cssText=`width:${(o.wr*100).toFixed(1)}%;background:${o.bar[0]}`}
+    G_.hidden=A.hidden=o.an!=='done';
+    if(o.an==='done'){const n=o.wrs.length-1||1,pts=o.wrs.map((w,i)=>`${(i/n*100).toFixed(2)},${(40-w*40).toFixed(2)}`).join(' ');
+      let g=`<svg viewBox="0 0 100 40" preserveAspectRatio="none"><rect width="100" height="40" fill="${o.bar[1]}"/><polygon points="0,40 ${pts} 100,40" fill="${o.bar[0]}"/><path d="M0 20H100" stroke="#8888" stroke-width=".4" vector-effect="non-scaling-stroke"/>`;
+      o.q.forEach((q,i)=>{if(q>=4)g+=`<path d="M${((i+1)/n*100).toFixed(2)} 0V40" stroke="${q===5?'#eb5757':'#f2994a'}" stroke-width="2" vector-effect="non-scaling-stroke" opacity=".85"/>`});
+      g+=`<path d="M${(o.i/n*100).toFixed(2)} 0V40" stroke="#3aa0ff" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`;G_.innerHTML=g;G_.dataset.n=n;
+      const cnt=s=>{let m=0,b=0;o.q.forEach((q,i)=>{if(i%2===s){if(q===4)m++;if(q===5)b++}});return`실수 ${m} · 악수 ${b}`};
+      A.innerHTML=[0,1].map(s=>`<span>${o.names[s]} 정확도 <b>${o.acc[s]==null?'-':o.acc[s]+'%'}</b> · ${cnt(s)}</span>`).join('')}},
   newLabel(t){$('newBtn').textContent=t}};
-function home(){if(cur)cur.destroy();cur=null;ctx.onClick=null;$('game').hidden=true;$('home').hidden=false;const st=Store.get('stats',{});
+function home(){if(cur)cur.destroy();cur=null;ctx.review(null);ctx.onClick=null;$('game').hidden=true;$('home').hidden=false;const st=Store.get('stats',{});
   $('cards').innerHTML=ORDER.map(id=>{const g=Games[id],s=st[id];return`<button class="card" data-id="${id}"><span class="ic">${g.icon}</span><span class="nm"><b>${g.name}</b><small>${g.desc}</small></span><span class="rec">${s?`${s.w}승 ${s.l}패`+(s.d?` ${s.d}무`:''):''}</span></button>`}).join('')}
-function setup(id){G=Games[id];opts={mode:'ai',level:1,side:0,help:1};for(const o of G.options)opts[o.k]=o.def;Object.assign(opts,Store.get('opts2-'+id,{}));
+function setup(id){G=Games[id];opts={mode:'ai',level:1,side:0,help:1,snd:1};for(const o of G.options)opts[o.k]=o.def;Object.assign(opts,Store.get('opts2-'+id,{}));
   if(opts.mode==='puz'&&!G.puzzles)opts.mode='ai';drawSetup();open('setup')}
 function drawSetup(){const gs=[{k:'mode',label:'상대',ch:[['ai','컴퓨터'],['pvp','둘이서']].concat(G.puzzles?[['puz','퍼즐']]:[])}];
   if(opts.mode==='ai')gs.push({k:'level',label:'컴퓨터 수준',ch:LEVELS.map((n,i)=>[i,n])},{k:'side',label:'내 쪽',ch:G.sides.map((n,i)=>[i,n])});
   if(opts.mode!=='puz')gs.push(...G.options);
   if(G.hasHelp&&opts.mode!=='puz')gs.push({k:'help',label:'도움 표시',ch:[[1,'켬'],[0,'끔']]});
+  gs.push({k:'snd',label:'소리',ch:[[1,'켬'],[0,'끔']]});
   $('stTitle').textContent=G.name;
   $('stBody').innerHTML=gs.map(g=>`<div class="grp"><label>${g.label}</label><div class="seg">${g.ch.map(([v,n])=>`<button data-k="${g.k}" data-v='${JSON.stringify(v)}' class="${opts[g.k]===v?'on':''}">${n}</button>`).join('')}</div></div>`).join('');
   $('resumeBtn').hidden=!Store.get('save-'+G.id)}
@@ -174,7 +192,7 @@ function start(resume){close('setup');if(!resume)Store.set('opts2-'+G.id,opts);c
   $('home').hidden=true;$('game').hidden=false;
   $('title').textContent=G.name+' · '+(o.mode==='ai'?LEVELS[o.level]:o.mode==='pvp'?'둘이서':'퍼즐');
   $('game').className='wrap '+G.id;const B=$('board');B.className='board '+G.id;B.style.aspectRatio=G.aspect;B.innerHTML='';
-  cur=G.start(ctx,o,resume||null);window.scrollTo(0,0)}
+  Sfx.on=o.snd!==0;cur=G.start(ctx,o,resume||null);window.scrollTo(0,0)}
 $('cards').addEventListener('click',e=>{const b=e.target.closest('.card');if(b)setup(b.dataset.id)});
 $('stBody').addEventListener('click',e=>{const b=e.target.closest('button[data-k]');if(!b)return;opts[b.dataset.k]=JSON.parse(b.dataset.v);drawSetup()});
 $('startBtn').addEventListener('click',()=>start(null));
@@ -186,8 +204,10 @@ $('undo').addEventListener('click',()=>cur&&cur.undo());
 $('hintBtn').addEventListener('click',()=>cur&&cur.hint());
 $('newBtn').addEventListener('click',()=>{if(!cur)return;if(cur.inProgress())open('confirmNew');else cur.restart()});
 $('okNew').addEventListener('click',()=>{close('confirmNew');cur&&cur.restart()});
-$('review').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&cur){const v=b.dataset.rv;cur.review(v==='first'||v==='last'?v:+v)}});
+$('review').addEventListener('click',e=>{const b=e.target.closest('button[data-rv]');if(b&&cur){const v=b.dataset.rv;cur.review(v==='first'||v==='last'?v:+v)}});
 $('back').addEventListener('click',home);
+$('anBtn').addEventListener('click',()=>cur&&cur.analyze&&cur.analyze());
+$('graph').addEventListener('click',e=>{const r=$('graph').getBoundingClientRect(),n=+$('graph').dataset.n;if(cur)cur.review({to:Math.round((e.clientX-r.left)/r.width*n)})});
 $('ossBtn').addEventListener('click',()=>open('oss'));
 const SRC='https://github.com/dul-star/boardgames';if(SRC){$('ossSrc').hidden=false;$('ossLink').href=SRC;$('ossLink').textContent=SRC}
 $('rulesBtn').addEventListener('click',()=>{$('ruTitle').textContent=G.name+' 규칙';$('ruBody').innerHTML=G.rules;open('rules')});

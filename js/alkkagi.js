@@ -55,7 +55,7 @@ Games.alkkagi={id:'alkkagi',name:'알까기',desc:'돌을 튕겨 상대 돌을 �
         if(phase==='aim'&&!over&&s.c===turn&&mine()){g.strokeStyle='#f2c14e';g.lineWidth=.7*u;g.beginPath();g.arc(x*u,y*u,(AR+.5)*u,0,7);g.stroke()}}
       if(drag){const sh=shotOf(),s=S[drag.i],[x,y]=T(s.x,s.y),[px,py]=T(drag.x,drag.y);g.strokeStyle='#fff8';g.lineWidth=.5*u;g.beginPath();g.moveTo(x*u,y*u);g.lineTo(px*u,py*u);g.stroke();if(sh)arrow(u,s,sh.vx,sh.vy,'#c8281e')}
       if(hintShot&&phase==='aim')arrow(u,S[hintShot.i],hintShot.vx,hintShot.vy,'#3aa0ff')}
-    function shoot(sh){hintShot=null;drag=null;S[sh.i].vx=sh.vx;S[sh.i].vy=sh.vy;phase='move';ui();last=0;acc=0;raf=requestAnimationFrame(loop)}
+    function shoot(sh){Sfx.play('shot');hintShot=null;drag=null;S[sh.i].vx=sh.vx;S[sh.i].vy=sh.vy;phase='move';ui();last=0;acc=0;raf=requestAnimationFrame(loop)}
     function loop(ts){if(dead)return;const dt=last?Math.min(.05,(ts-last)/1000):1/60;last=ts;acc+=dt;let mv=true;while(acc>=1/120&&mv){mv=akStep(S,1/120);acc-=1/120}
       draw();if(mv)raf=requestAnimationFrame(loop);else endTurn()}
     function endTurn(){const a=cnt(0),b=cnt(1);

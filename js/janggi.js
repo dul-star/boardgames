@@ -59,11 +59,14 @@ function jUnsafe(st,m){const n=jApply(st,m),me=st.turn,p=n.b[m.t],t=p.toUpperCas
 const FSF=EngineWorker('js/fsfworker.js');
 function jFEN(st){let s='';for(let r=0;r<10;r++){let e=0;for(let c=0;c<9;c++){let p=st.b[r*9+c];if(p){if(e){s+=e;e=0}s+=p==='E'?'B':p==='e'?'b':p}else e++}if(e)s+=e;if(r<9)s+='/'}
   return s+(st.turn===0?' w':' b')+' - - 0 1'}
+function jUci(st,u){const m=u&&/^([a-i])(\d+)([a-i])(\d+)$/.exec(u);if(!m)return null;
+  const f=(10-+m[2])*9+m[1].charCodeAt(0)-97,t=(10-+m[4])*9+m[3].charCodeAt(0)-97;
+  if(f===t)return jCheck(st)?null:{pass:true};
+  const L=jLegal(st).find(x=>x.f===f&&x.t===t);return L?{f:L.f,t:L.t,cap:L.cap}:null}
 function jSmart(st,lv){const own=()=>jBest(st,JLV[lv][0],JLV[lv][1],1300);if(lv<2||FSF.fail)return own();
-  return FSF.ask({fen:jFEN(st),skill:[0,0,-6,6,20][lv],ms:[0,0,200,500,1500][lv]},20000).then(r=>{const m=r&&r.best&&/^([a-i])(\d+)([a-i])(\d+)$/.exec(r.best);if(!m)return own();
-    const f=(10-+m[2])*9+m[1].charCodeAt(0)-97,t=(10-+m[4])*9+m[3].charCodeAt(0)-97;
-    if(f===t)return jCheck(st)?own():{pass:true};
-    const L=jLegal(st).find(x=>x.f===f&&x.t===t);return L?{f:L.f,t:L.t,cap:L.cap}:own()})}
+  return FSF.ask({fen:jFEN(st),skill:[0,0,-6,6,20][lv],ms:[0,0,200,500,1500][lv]},20000).then(r=>(r&&jUci(st,r.best))||own())}
+function jEval(st){if(FSF.fail)return null;return FSF.ask({fen:jFEN(st),skill:20,ms:120},20000).then(r=>{if(!r||!r.best)return null;let w=.5;if(r.sc)w=r.sc.t==='mate'?(r.sc.v>0?1:0):1/(1+Math.pow(10,-r.sc.v/400));
+  return{wr:st.turn===0?w:1-w,best:jUci(st,r.best)}})}
 const JLV=[[1,260],[2,90],[2,0],[3,0],[5,0]];
 {
 const JG={han:{K:'楚',k:'漢',A:'士',R:'車',C:'包',N:'馬',E:'象',P:'卒',p:'兵'},kor:{K:'초',k:'한',A:'사',R:'차',C:'포',N:'마',E:'상',P:'졸',p:'병'}};
@@ -82,7 +85,7 @@ const R={id:'janggi',kind:'move',flips:true,sides:['초','한'],intro:'말을 �
     if(st.n>=400)return{w:-1,text:'수가 너무 길어져 무승부'};
     const k=key(st);let n=0;for(const s of states)if(key(s)===k)n++;
     return n>=4?{w:-1,text:'같은 장면이 반복되어 무승부'}:null},
-  ai:jSmart,
+  ai:jSmart,evalPos:jEval,bar:['#1f9a55','#d8402f'],
   extras:[{label:'한 수 쉼',ok:st=>!jCheck(st),move:()=>({pass:true})}],
   render(v){const st=v.st,f=v.flip,g=JG[v.opts.glyph==='kor'?'kor':'han'],X=c=>5+(f?8-c:c)*10,Y=r=>5+(f?9-r:r)*10;
     let s='<svg viewBox="0 0 90 100" class="jb">';

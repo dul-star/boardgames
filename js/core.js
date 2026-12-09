@@ -7,6 +7,14 @@ const Store={
 const LEVELS=['입문','초급','중급','상급','고수'];
 function addStat(id,k){const s=Store.get('stats',{});s[id]=s[id]||{w:0,l:0,d:0};s[id][k]++;Store.set('stats',s)}
 
+/* 효과음 (짧은 합성음) */
+const Sfx={on:true,ac:null,play(k){if(!Sfx.on||typeof window==='undefined')return;try{const A=Sfx.ac||(Sfx.ac=new(window.AudioContext||window.webkitAudioContext)());if(A.state==='suspended')A.resume();
+  const t=A.currentTime,o=A.createOscillator(),g=A.createGain(),f={move:[520,.05],cap:[300,.1],end:[660,.3],shot:[220,.07]}[k]||[500,.05];
+  o.type='triangle';o.frequency.setValueAtTime(f[0],t);o.frequency.exponentialRampToValueAtTime(f[0]*.5,t+f[1]);g.gain.setValueAtTime(.25,t);g.gain.exponentialRampToValueAtTime(.001,t+f[1]);
+  o.connect(g);g.connect(A.destination);o.start(t);o.stop(t+f[1]+.02)}catch(e){}}};
+const QNAME=['최선','좋음','무난','아쉬움','실수','악수'];
+const sameMove=(a,b)=>!!a&&!!b&&((!!a.pass&&!!b.pass)||(!a.pass&&!b.pass&&(a.p!=null?a.p===b.p:a.f===b.f&&a.t===b.t&&(a.pr||null)===(b.pr||null))));
+
 /* 외부 엔진(웹 워커) 연결: 못 쓰면 null을 돌려줘 기본 컴퓨터가 대신 둔다 */
 function EngineWorker(url){const E={w:null,fail:false,seq:0,pend:new Map(),
   die(){E.fail=true;for(const f of E.pend.values())f(null);E.pend.clear()},
@@ -25,9 +33,12 @@ function stoneBoardSVG(n,o){
   for(let p=0;p<n*n;p++){const v=o.get(p),x=X(p%n),y=X(p/n|0),mk=o.marks&&o.marks.get(p);
     if(v){s+=`<circle cx="${x}" cy="${y}" r="${S*.46}" fill="url(#g${v===1?'B':'W'})"/>`;
       if(p===o.last)s+=`<circle cx="${x}" cy="${y}" r="${S*.15}" fill="${v===1?'#fff':'#111'}" opacity=".9"/>`;
+      const nn=o.nums&&o.nums.get(p);if(nn)s+=`<text x="${x}" y="${y}" dy=".35em" text-anchor="middle" font-size="${S*(nn>99?.36:.46)}" font-weight="700" fill="${v===1?'#fff':'#111'}">${nn}</text>`;
+      if(mk==='tb'||mk==='tw')s+=`<rect x="${x-S*.14}" y="${y-S*.14}" width="${S*.28}" height="${S*.28}" fill="${mk==='tb'?'#111':'#fff'}" stroke="#c8281e" stroke-width="${S*.05}"/>`;
       if(mk==='atari')s+=`<circle cx="${x}" cy="${y}" r="${S*.44}" fill="none" stroke="#ff3b30" stroke-width="${S*.1}"/>`}
     else if(o.ghost&&o.ghost.p===p)s+=`<circle cx="${x}" cy="${y}" r="${S*.46}" fill="url(#g${o.ghost.c===1?'B':'W'})" opacity=".55"/><circle cx="${x}" cy="${y}" r="${S*.48}" fill="none" stroke="#3aa0ff" stroke-width="${S*.07}"/>`;
     else if(mk==='x')s+=`<path d="M${x-S*.2} ${y-S*.2}l${S*.4} ${S*.4}m0 ${-S*.4}l${-S*.4} ${S*.4}" stroke="#c8281e" stroke-width="${S*.09}" stroke-linecap="round"/>`;
+    else if(mk==='n1'||mk==='n2'||mk==='n3')s+=`<circle cx="${x}" cy="${y}" r="${S*.4}" fill="${mk==='n1'?'#3aa0ff':'#3aa0ff88'}"/><text x="${x}" y="${y}" dy=".35em" text-anchor="middle" font-size="${S*.5}" font-weight="700" fill="#fff">${mk[1]}</text>`;
     else if(mk==='hint')s+=`<circle cx="${x}" cy="${y}" r="${S*.36}" fill="#3aa0ff55" stroke="#3aa0ff" stroke-width="${S*.09}"/>`;
     else if(mk==='tb'||mk==='tw')s+=`<rect x="${x-S*.14}" y="${y-S*.14}" width="${S*.28}" height="${S*.28}" fill="${mk==='tb'?'#111':'#fff'}" opacity=".8"/>`}
   for(let p=0;p<n*n;p++)s+=`<rect data-s="${p}" x="${(p%n)*S}" y="${(p/n|0)*S}" width="${S}" height="${S}" fill="transparent"/>`;
@@ -35,21 +46,21 @@ function stoneBoardSVG(n,o){
 
 /* 차례제 게임 공용 진행기 */
 function TurnGame(R,ctx,opts,resume){
-  let seq=0,states,moves,sel=-1,selMoves=[],hint=null,thinking=false,over=null,rv=null,timer=0,dead=false,counted=false,puz=null,human=opts.side|0;
+  let seq=0,an=null,ov=null,states,moves,sel=-1,selMoves=[],hint=null,thinking=false,over=null,rv=null,timer=0,dead=false,counted=false,puz=null,human=opts.side|0;
   const ai=opts.mode==='ai',isPuz=opts.mode==='puz';
   const cur=()=>states[states.length-1];
   const myTurn=()=>!(ai||isPuz)||R.turn(cur())===human;
   function init(){clearTimeout(timer);seq++;
     if(isPuz){const L=R.puzzles;opts.pi=Store.get('puz-'+R.id,0)%L.length;puz=L[opts.pi];states=[R.fromPuzzle(puz)];human=R.turn(states[0])}
     else states=[R.init(opts)];
-    moves=[];over=null;rv=null;sel=-1;selMoves=[];hint=null;thinking=false;counted=false}
+    moves=[];over=null;rv=null;sel=-1;selMoves=[];hint=null;thinking=false;counted=false;an=null;ov=null}
   function persist(){if(!isPuz)Store.set('save-'+R.id,{opts,moves,counted})}
   const nm=s=>ai?(s===human?'나':'컴퓨터'):isPuz?(s===human?'나':'상대'):R.sides[s];
   function draw(){if(dead)return;
     const st=rv!=null?states[rv]:cur(),k=rv!=null?rv:moves.length,live=rv==null;
     const targets=new Map();if(live)for(const m of selMoves)targets.set(m.t,m);
     const bot=(ai||isPuz)?human:0;
-    ctx.boardEl.innerHTML=R.render({st,sel:live?sel:-1,targets,last:k>0?moves[k-1]:null,hint:live?hint:null,flip:!!R.flips&&bot===1,help:opts.help!==0,over:!!over&&live,opts});
+    ctx.boardEl.innerHTML=R.render({st,sel:live?sel:-1,targets,last:k>0?moves[k-1]:null,hint:live?hint:(an&&!an.busy?an.best[k]:null),overlay:live?ov:null,step:k,flip:!!R.flips&&bot===1,help:opts.help!==0,over:!!over&&live,opts});
     ctx.info(`<span class="who">${nm(1-bot)}</span>`+R.info(st,1-bot),`<span class="who">${nm(bot)}</span>`+R.info(st,bot));
     let t,c='';
     if(over){t=over.text;c='over'}
@@ -58,13 +69,13 @@ function TurnGame(R,ctx,opts,resume){
       const a=R.alert&&R.alert(st);if(a){t=a+' '+t;c='check'}}
     ctx.status(t,c);
     ctx.buttons({undo:!thinking&&moves.length>0&&!(isPuz&&over),hint:!thinking&&!over&&myTurn()});
-    ctx.extras(isPuz?[]:(R.extras||[]).map(x=>({label:x.label,on:!thinking&&!over&&myTurn()&&x.ok(cur()),go:()=>commit(x.move(cur()))})));
-    ctx.review(over&&!isPuz&&moves.length?{i:k,n:moves.length}:null);
+    ctx.extras(isPuz?[]:(R.extras||[]).map(x=>({label:x.label,on:!thinking&&!over&&myTurn()&&x.ok(cur()),go:()=>x.run?x.run(cur(),{help:ctx.help,overlay(m){ov=m;draw()}}):commit(x.move(cur()))})));
+    ctx.review(over&&!isPuz&&moves.length?{i:k,n:moves.length,can:!!R.evalPos,an:!an?'none':an.busy?'busy':'done',wr:an&&an.wr[k]!=null?an.wr[k]:null,wrs:an&&!an.busy?an.wr:null,q:an?an.q:null,acc:an?an.acc:null,bar:R.bar,names:[nm(0),nm(1)]}:null);
     ctx.newLabel(isPuz?(over?'다음 문제':'처음부터'):'새 게임')}
   function commit(m){
     const st=cur(),txt=R.moveText(st,m),mover=R.turn(st);
-    states.push(R.apply(st,m));moves.push(m);sel=-1;selMoves=[];hint=null;
-    over=R.verdict(cur(),states);ctx.help(txt);
+    states.push(R.apply(st,m));moves.push(m);sel=-1;selMoves=[];hint=null;an=null;ov=null;
+    over=R.verdict(cur(),states);ctx.help(txt);Sfx.play(over?'end':m.cap||cur().capd?'cap':'move');
     if(isPuz){
       if(over&&over.w===human){over={w:human,text:'정답!'};Store.set('puz-'+R.id,opts.pi+1)}
       else if(over||(mover===human&&(moves.length+1)/2>=puz.n)){over=null;ctx.help('다시 생각해 보세요.');thinking=true;draw();timer=setTimeout(()=>{init();draw()},1000);return}}
@@ -87,13 +98,27 @@ function TurnGame(R,ctx,opts,resume){
     draw()}
   function undo(){if(thinking||!moves.length)return;const back=()=>{states.pop();moves.pop()};back();
     if((ai||isPuz)&&!myTurn()&&moves.length)back();
-    over=null;rv=null;sel=-1;selMoves=[];hint=null;ctx.help('한 수 물렀어요.');persist();draw();if(!myTurn())aiTurn()}
+    over=null;rv=null;sel=-1;selMoves=[];hint=null;an=null;ov=null;ctx.help('한 수 물렀어요.');persist();draw();if(!myTurn())aiTurn()}
   function doHint(){if(thinking||over||!myTurn())return;ctx.help('추천 수를 찾는 중…');thinking=true;draw();
-    const tk=seq,st=cur();timer=setTimeout(()=>Promise.resolve(R.ai(st,isPuz?4:3,opts)).then(m=>{if(dead||tk!==seq)return;thinking=false;hint=m;sel=-1;selMoves=[];ctx.help(m?'추천: '+R.moveText(st,m):'추천할 수가 없어요.');draw()}),40)}
+    const tk=seq,st=cur();timer=setTimeout(()=>Promise.resolve(R.hint&&!isPuz?R.hint(st,opts):R.ai(st,isPuz?4:3,opts)).then(m=>{if(dead||tk!==seq)return;thinking=false;hint=m;sel=-1;selMoves=[];ctx.help(m?(m.note||'추천: '+R.moveText(st,m)):'추천할 수가 없어요.');draw()}),40)}
   function restart(){if(!isPuz)Store.del('save-'+R.id);init();ctx.help(R.intro);draw();if(!myTurn())aiTurn()}
-  function review(d){if(!over)return;let i=rv==null?moves.length:rv;i=d==='first'?0:d==='last'?moves.length:Math.max(0,Math.min(moves.length,i+d));rv=i===moves.length?null:i;draw()}
+  function review(d){if(!over)return;let i=rv==null?moves.length:rv;i=d==='first'?0:d==='last'?moves.length:d&&d.to!=null?d.to:Math.max(0,Math.min(moves.length,i+d));rv=i===moves.length?null:i;
+    if(an&&!an.busy&&i>0){const q=an.q[i-1],b=an.best[i-1];ctx.help(`<span>${i}수 · <b class="q q${q}">${QNAME[q]}</b>${q>1&&b?' · 더 좋은 수: '+R.moveText(states[i-1],b):''}</span>`)}
+    draw()}
+  /* 복기 분석: 장면마다 엔진으로 승률을 재고, 수마다 승률을 얼마나 잃었는지로 등급을 매긴다 */
+  async function analyze(){if(!over||!R.evalPos||(an&&an.busy))return;const tk=seq,A=an={wr:[],best:[],q:[],acc:null,busy:true};draw();
+    for(let i=0;i<states.length;i++){let e=null;
+      if(i===states.length-1&&over)e={wr:over.w<0?.5:over.w===0?1:0,best:null};
+      else{try{e=await R.evalPos(states[i])}catch(_){}}
+      if(dead||tk!==seq||an!==A)return;
+      if(!e){if(i===0){an=null;ctx.help('분석 엔진을 불러오지 못했어요.');draw();return}e={wr:A.wr[i-1],best:null}}
+      A.wr[i]=e.wr;A.best[i]=e.best;ctx.help(`분석 중… ${i+1} / ${states.length}`)}
+    const sum=[0,0],cnt=[0,0];
+    for(let i=0;i<moves.length;i++){const s=R.turn(states[i]),a=s===0?A.wr[i]:1-A.wr[i],b=s===0?A.wr[i+1]:1-A.wr[i+1],loss=Math.max(0,a-b);
+      A.q[i]=sameMove(moves[i],A.best[i])?0:loss<=.02?1:loss<=.05?2:loss<=.1?3:loss<=.2?4:5;sum[s]+=1-loss;cnt[s]++}
+    A.acc=[0,1].map(s=>cnt[s]?Math.round(sum[s]/cnt[s]*100):null);A.busy=false;ctx.help('분석이 끝났어요. 그래프를 누르면 그 장면으로 가요.');draw()}
   ctx.onClick=click;
   if(resume&&!isPuz){opts=resume.opts;human=opts.side|0;states=[R.init(opts)];moves=[];for(const m of resume.moves){states.push(R.apply(cur(),m));moves.push(m)}counted=!!resume.counted;over=R.verdict(cur(),states)}
   else init();
   ctx.help(R.intro);draw();if(!over&&!myTurn())aiTurn();
-  return{undo,hint:doHint,restart,review,destroy(){dead=true;clearTimeout(timer)},inProgress:()=>moves.length>0&&!over&&!isPuz}}
+  return{undo,hint:doHint,restart,review,analyze,destroy(){dead=true;clearTimeout(timer)},inProgress:()=>moves.length>0&&!over&&!isPuz}}

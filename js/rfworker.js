@@ -14,6 +14,6 @@ function ask(q){
   M.sendCommand('INFO timeout_turn '+q.ms);M.sendCommand('INFO max_node '+(q.nodes||0));
   lines=[];
   M.sendCommand('BOARD\n'+q.stones.map(s=>s.join(',')).join('\n')+'\nDONE');
-  for(let i=lines.length-1;i>=0;i--){const m=/^(\d+),(\d+)$/.exec(lines[i].trim());if(m)return{x:+m[1],y:+m[2],log:lines.slice(-4)}}
-  return{log:lines.slice(-6)}}
+  let ev=null,x=null,y=null;for(const l of lines){let m;if((m=/Eval (\S+)/.exec(l)))ev=m[1];if((m=/^(\d+),(\d+)$/.exec(l.trim()))){x=+m[1];y=+m[2]}}
+  return{x,y,ev}}
 onmessage=async e=>{let r=null;try{await boot;r=ask(e.data.q)}catch(err){r={err:String(err)}}postMessage({id:e.data.id,r})};

@@ -25,5 +25,6 @@ const boot=(async()=>{const bytes=await(await fetch('../fsf/fsf.wasm')).arrayBuf
   cmd('setoption name UCI_Variant value janggicasual');cmd('setoption name Use NNUE value false')})();
 boot.then(()=>postMessage({ready:true}),()=>postMessage({ready:false}));
 function ask(q){cmd('setoption name Skill Level value '+q.skill);cmd('position fen '+q.fen);lines=[];cmd('go movetime '+q.ms);
-  for(let i=lines.length-1;i>=0;i--){const m=/^bestmove (\S+)/.exec(lines[i]);if(m)return{best:m[1]}}return{}}
+  let sc=null,best=null;for(const l of lines){let m;if((m=/score (cp|mate) (-?\d+)/.exec(l)))sc={t:m[1],v:+m[2]};if((m=/^bestmove (\S+)/.exec(l)))best=m[1]}
+  return{best,sc}}
 onmessage=async e=>{let r=null;try{await boot;r=ask(e.data.q)}catch(err){r={err:String(err)}}postMessage({id:e.data.id,r})};

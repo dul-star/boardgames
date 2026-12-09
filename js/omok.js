@@ -70,6 +70,10 @@ const RF=EngineWorker('js/rfworker.js');
 function oSmart(st,lv){if(lv<3||RF.fail||!st.n)return oBest(st,lv===2?3:lv>2?4:lv);
   const q={rule:st.rule==='renju'?4:0,ms:lv===4?1500:5000,nodes:lv===4?0:20000,stones:st.h.map(([x,y,c])=>[x,y,c===st.turn?1:2])};
   return RF.ask(q,20000).then(r=>{if(r&&r.x!=null){const p=r.y*15+r.x;if(p>=0&&p<225&&!st.b[p]&&!(st.rule==='renju'&&st.turn===1&&oForbid(st.b.slice(),p)))return{p}}return oBest(st,4)})}
+function oEvalPos(st){if(RF.fail)return null;if(!st.n)return{wr:.5,best:{p:112}};
+  return RF.ask({rule:st.rule==='renju'?4:0,ms:5000,nodes:8000,stones:st.h.map(([x,y,c])=>[x,y,c===st.turn?1:2])},20000).then(r=>{if(!r||r.x==null)return null;
+    let w=.5;const bp=r.y*15+r.x,tb=st.b.slice();tb[bp]=st.turn;if(oWins(tb,bp,st.turn,st.rule))w=1;else if(r.ev){const v=parseFloat(r.ev);w=/M/.test(r.ev)?(r.ev[0]==='-'?0:1):isNaN(v)?.5:1/(1+Math.pow(10,-v/300))}
+    return{wr:st.turn===1?w:1-w,best:{p:r.y*15+r.x}}})}
 {
 const nm=c=>c===1?'흑':'백';
 const R={id:'omok',kind:'place',sides:['흑','백'],intro:'돌 다섯 개를 한 줄로 먼저 이으면 이겨요.',
@@ -79,15 +83,16 @@ const R={id:'omok',kind:'place',sides:['흑','백'],intro:'돌 다섯 개를 한
     if(st.rule==='renju'&&st.turn===1){const b=st.b.slice(),w=oForbid(b,p);if(w)return`흑은 여기에 둘 수 없어요 (${w} 금수).`}return null},
   apply(st,m){const b=st.b.slice();b[m.p]=st.turn;return{b,turn:3-st.turn,n:st.n+1,win:oWins(b,m.p,st.turn,st.rule)?st.turn:0,rule:st.rule,last:m.p,h:st.h.concat([[m.p%15,m.p/15|0,st.turn]])}},
   verdict:st=>st.win?{w:st.win-1,text:`${nm(st.win)} 승리 — 다섯 줄 완성!`}:st.n>=225?{w:-1,text:'판이 가득 차 무승부'}:null,
-  ai:oSmart,
+  ai:oSmart,evalPos:oEvalPos,bar:['#1b130e','#f5f0e6'],
   render(v){const st=v.st,marks=new Map();
     if(v.help&&!v.over&&st.rule==='renju'&&st.turn===1&&st.n){const b=st.b.slice();for(const p of oCands(b))if(oForbid(b,p))marks.set(p,'x')}
     if(v.hint)marks.set(v.hint.p,'hint');
-    return stoneBoardSVG(15,{get:p=>st.b[p],last:st.last,marks,ghost:v.sel>=0?{p:v.sel,c:st.turn}:null})},
+    let nums=null;if(v.opts.num){nums=new Map();st.h.forEach(([x,y],i)=>nums.set(y*15+x,i+1))}
+    return stoneBoardSVG(15,{get:p=>st.b[p],last:nums?-1:st.last,nums,marks,ghost:v.sel>=0?{p:v.sel,c:st.turn}:null})},
   info:(st,side)=>`<i class="st ${side?'w':'b'}"></i>`,
   moveText:(st,m)=>`<i class="st ${st.turn===2?'w':'b'}"></i><span>${nm(st.turn)} ${'ABCDEFGHJKLMNOP'[m.p%15]}${15-(m.p/15|0)}</span>`};
 Games.omok={id:'omok',name:'오목',desc:'돌 다섯 개를 먼저 잇는 게임',sides:['흑(선)','백'],hasHelp:true,aspect:'1',
-  options:[{k:'rule',label:'규칙',ch:[['renju','렌주룰'],['free','자유룰']],def:'renju'}],
+  options:[{k:'rule',label:'규칙',ch:[['renju','렌주룰'],['free','자유룰']],def:'renju'},{k:'num',label:'수순 번호',ch:[[0,'끔'],[1,'켬']],def:0}],
   icon:'<svg viewBox="0 0 40 40"><rect width="40" height="40" rx="6" fill="#dcb35c"/><g fill="#111"><circle cx="8" cy="32" r="3.6"/><circle cx="14" cy="26" r="3.6"/><circle cx="20" cy="20" r="3.6"/><circle cx="26" cy="14" r="3.6"/><circle cx="32" cy="8" r="3.6"/></g><circle cx="26" cy="26" r="3.6" fill="#fff"/><circle cx="14" cy="14" r="3.6" fill="#fff"/></svg>',
   rules:'<li>흑이 먼저, 번갈아 돌을 하나씩 놓아요.</li><li>가로·세로·대각선으로 다섯 개를 먼저 이으면 이겨요.</li><li>렌주룰: 먼저 두는 흑이 유리해서 흑만 3-3, 4-4, 6목을 둘 수 없어요. 빨간 ✕가 그 자리예요.</li><li>자유룰: 금지 자리 없이 다섯 개 이상 이으면 이겨요.</li><li>자리를 한 번 누르면 미리 보이고, 한 번 더 누르면 놓여요.</li>',
   start:(ctx,o,r)=>(o.mode==='ai'&&o.level>=3&&RF.start(),TurnGame(R,ctx,o,r))};
