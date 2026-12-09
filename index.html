@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>보드게임 모음</title>
+<style>
+/* VOICE: 조용한 나무 놀이판, 처음 하는 사람도 겁먹지 않게
+   IDEA: 거실 탁자 서랍에서 꺼낸 다섯 가지 놀이판
+   PICTURE: 판 자체가 화면 중심
+   COLOUR and TYPE: 짙은 호두나무 배경, 메이플·월넛 판, 금빛 강조 / Noto Sans KR
+   LAYOUT: 상태 → 상대 → 판 → 나 → 설명 → 버튼, 한 줄로 */
+:root{color-scheme:dark;--bg:#2a211b;--panel:#3a2e26;--line:#56463a;--ink:#f3ead9;--sub:#cbbca5;--light:#efd9b4;--dark:#b0835a;--gold:#f2c14e}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+body{margin:0;background:radial-gradient(ellipse at top,#3b2d23,var(--bg) 70%);color:var(--ink);font:16px/1.45 "Noto Sans KR",system-ui,sans-serif;min-height:100vh;user-select:none;-webkit-user-select:none;overflow-x:clip}
+.wrap{width:min(100%,560px);margin:0 auto;padding:12px 10px 24px;display:flex;flex-direction:column;gap:8px}
+#game{width:max(280px,min(100%,680px,calc(100dvh - 302px)))}#game.janggi{width:max(280px,min(100%,680px,calc((100dvh - 302px)*.9)))}
+h1{font-size:26px;margin:14px 4px 6px}
+.card{display:flex;align-items:center;gap:14px;text-align:left;padding:12px 14px;min-height:76px}
+.card .ic{flex:none;width:52px;height:52px}.card .ic svg{width:100%;height:100%;display:block;border-radius:8px}
+.card .nm{flex:1;display:flex;flex-direction:column}.card b{font-size:19px}.card small{color:var(--sub);font-size:13px}
+.card .rec{flex:none;color:var(--gold);font-size:13px;white-space:nowrap}
+.top{display:flex;align-items:center;gap:8px}.top #title{flex:1;font-weight:700;font-size:17px}
+.top button{flex:none;min-width:48px}
+.status{font-size:18px;font-weight:700;text-align:center;min-height:26px}
+.status.check{color:#ff7a6b}.status.over{color:var(--gold)}
+.caps{font-size:14px;min-height:26px;display:flex;align-items:center;gap:2px;flex-wrap:wrap;padding:0 4px;color:var(--sub)}
+.caps .who{font-size:13px;margin-right:8px}.caps .pc{font-size:21px}
+.st{display:inline-block;flex:none;width:16px;height:16px;border-radius:50%;margin-right:6px;vertical-align:-3px;box-shadow:0 1px 2px #0008}
+.st.b{background:radial-gradient(circle at 35% 30%,#666,#000)}.st.w{background:radial-gradient(circle at 35% 30%,#fff,#bbb)}
+.jd{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px}.jd.cho{background:#1f9a55}.jd.han{background:#d8402f}
+.board{container-type:inline-size;position:relative;width:100%;aspect-ratio:1;border-radius:6px;overflow:hidden;box-shadow:0 0 0 6px #4a3729,0 10px 30px #000a;background:#dcb35c;touch-action:manipulation}
+.board.janggi{background:#e3c58c}
+.sb,.jb,.ak{width:100%;height:100%;display:block}.ak{touch-action:none}
+.board [data-s]{cursor:pointer}
+.cg{display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);width:100%;height:100%}
+.sq{position:relative;display:flex;align-items:center;justify-content:center}
+.sq.l{background-color:var(--light)}.sq.d{background-color:var(--dark)}
+.sq.last.l{background-color:#f0e08a}.sq.last.d{background-color:#cdb256}
+.sq.sel{background-color:#8fcf7a!important}
+.sq.hint{box-shadow:inset 0 0 0 4px #3aa0ff}
+.sq.chk{background-image:radial-gradient(circle,#ff3b30 0%,#ff3b30aa 40%,transparent 72%)}
+.sq.mv::after{content:"";position:absolute;width:30%;height:30%;border-radius:50%;background:#1a3d1488}
+.sq.cap::after{content:"";position:absolute;inset:5%;border-radius:50%;border:1.3cqw solid #1a3d1499}
+.sq.mv.bad::after{background:#d8261ccc}.sq.cap.bad::after{border-color:#d8261ccc}
+.pc{line-height:1;position:relative;z-index:1;font-family:"Segoe UI Symbol","Noto Sans Symbols 2","DejaVu Sans",serif;font-variant-emoji:text;pointer-events:none}
+.sq .pc{font-size:10.6cqw}
+.pc.w{color:#fffaf0;-webkit-text-stroke:1.4px #2a1d12;text-shadow:0 2px 2px #0006}
+.pc.b{color:#1b130e;-webkit-text-stroke:.6px #000;text-shadow:0 1px 2px #fff4}
+.lab{position:absolute;font-size:2.4cqw;font-weight:700;opacity:.75;z-index:2;pointer-events:none}
+.lab.f{right:3%;bottom:1%}.lab.r{left:3%;top:1%}
+.sq.l .lab{color:var(--dark)}.sq.d .lab{color:var(--light)}
+.help{min-height:46px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:15px;color:var(--sub);display:flex;align-items:center;gap:8px}
+.help b{color:var(--ink);white-space:nowrap}.help .pc{font-size:28px}.help .st{margin:0}
+.row{display:flex;gap:6px;flex-wrap:wrap}.row>*{flex:1 1 auto;white-space:nowrap}#extras{display:contents}
+button{font:inherit;font-size:15px;min-height:44px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:8px 6px;cursor:pointer}
+button:active{transform:scale(.97)}button:disabled{opacity:.4}
+button.link{background:none;border:0;color:var(--sub);font-size:13px;text-decoration:underline;align-self:center;min-height:44px}
+button.main{background:#6b4a2e;border-color:#8a6340}
+button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+#review button{min-height:38px}#rvPos{flex:1.4;text-align:center;align-self:center;color:var(--sub);font-size:14px}
+.modal{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center;z-index:10;padding:16px}
+.modal.on{display:flex}
+.box{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px 16px 16px;width:min(100%,380px);max-height:92vh;overflow-y:auto}
+.box h3{margin:0 44px 12px 0;font-size:18px}
+.x{position:absolute;top:6px;right:6px;width:40px;height:40px;min-height:0;padding:0;font-size:20px;border-radius:50%}
+.grp{margin-bottom:12px}.grp label{display:block;font-size:13px;color:var(--sub);margin-bottom:4px}
+.seg{display:flex;gap:4px;flex-wrap:wrap}.seg button{flex:1 1 0;min-width:56px;padding:6px 4px;font-size:14px;white-space:nowrap}
+.seg button.on{background:#6b4a2e;border-color:var(--gold);color:#fff}
+.choices{display:flex;gap:8px;justify-content:center}
+.choices button{width:64px;height:64px;padding:0;background:var(--light)}.choices .pc{font-size:44px}
+.box a{color:var(--gold)}
+.box ul{margin:0;padding-left:20px;font-size:15px;color:var(--sub)}.box li{margin-bottom:8px}
+.box .row{margin-top:12px}
+@media (prefers-reduced-motion:reduce){button:active{transform:none}}
+</style>
+</head>
+<body>
+<div id="home" class="wrap">
+  <h1>보드게임 모음</h1>
+  <div id="cards" class="wrap" style="padding:0"></div>
+  <button id="ossBtn" class="link">오픈소스 정보</button>
+</div>
+
+<div id="game" class="wrap" hidden>
+  <div class="top"><button id="back" aria-label="뒤로">←</button><div id="title"></div><button id="rulesBtn">규칙</button></div>
+  <div id="status" class="status"></div>
+  <div id="infoTop" class="caps"></div>
+  <div id="board" class="board"></div>
+  <div id="infoBot" class="caps"></div>
+  <div id="review" class="row" hidden><button data-rv="first">⏮</button><button data-rv="-1">◀</button><span id="rvPos"></span><button data-rv="1">▶</button><button data-rv="last">⏭</button></div>
+  <div id="help" class="help"></div>
+  <div class="row">
+    <button id="undo">↶ 무르기</button>
+    <button id="hintBtn">힌트</button>
+    <span id="extras"></span>
+    <button id="newBtn" class="main">새 게임</button>
+  </div>
+</div>
+
+<div id="setup" class="modal"><div class="box">
+  <button class="x" data-close="setup" aria-label="닫기">✕</button>
+  <h3 id="stTitle"></h3>
+  <div id="stBody"></div>
+  <div class="row"><button id="resumeBtn">이어 하기</button><button id="startBtn" class="main">시작</button></div>
+</div></div>
+
+<div id="choose" class="modal"><div class="box">
+  <button class="x" data-close="choose" aria-label="닫기">✕</button>
+  <h3 id="chTitle"></h3>
+  <div id="choices" class="choices"></div>
+</div></div>
+
+<div id="confirmNew" class="modal"><div class="box">
+  <button class="x" data-close="confirmNew" aria-label="닫기">✕</button>
+  <h3>새 게임을 시작할까요?</h3>
+  <div class="row"><button data-close="confirmNew">취소</button><button id="okNew" class="main">시작</button></div>
+</div></div>
+
+<div id="rules" class="modal"><div class="box">
+  <button class="x" data-close="rules" aria-label="닫기">✕</button>
+  <h3 id="ruTitle"></h3>
+  <ul id="ruBody"></ul>
+</div></div>
+
+<div id="oss" class="modal"><div class="box">
+  <button class="x" data-close="oss" aria-label="닫기">✕</button>
+  <h3>오픈소스 정보</h3>
+  <ul>
+    <li>이 앱은 GPL-3.0-or-later로 공개합니다. <a href="LICENSE.txt">허가서 전문</a> · <a href="NOTICE.md">구성 요소</a></li>
+    <li>체스: Stockfish 19 Lite (GPL-3.0)</li>
+    <li>오목: Rapfi 0.44.01 (GPL-3.0)</li>
+    <li>바둑: KataGo v1.15.3 (MIT), 신경망 g170e-b10c128 (CC0)</li>
+    <li id="ossSrc" hidden>소스: <a id="ossLink"></a></li>
+  </ul>
+</div></div>
+
+<script src="js/core.js"></script>
+<script src="js/puzzles.js"></script>
+<script src="js/chess.js"></script>
+<script src="js/janggi.js"></script>
+<script src="js/omok.js"></script>
+<script src="js/baduk.js"></script>
+<script src="js/alkkagi.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const ORDER=['chess','baduk','janggi','omok','alkkagi'];
+let cur=null,G=null,opts=null,chooseCb=null;
+const open=id=>$(id).classList.add('on'),close=id=>$(id).classList.remove('on');
+const ctx={boardEl:$('board'),onClick:null,
+  status(t,c){const S=$('status');S.textContent=t;S.className='status '+(c||'')},
+  help(h){$('help').innerHTML=h||''},
+  info(a,b){$('infoTop').innerHTML=a;$('infoBot').innerHTML=b},
+  buttons(o){$('undo').disabled=!o.undo;$('hintBtn').disabled=!o.hint},
+  extras(list){const E=$('extras');E.innerHTML='';for(const x of list){const b=document.createElement('button');b.textContent=x.label;b.disabled=!x.on;b.onclick=x.go;E.appendChild(b)}},
+  choose(title,labels,cb){$('chTitle').textContent=title;$('choices').innerHTML=labels.map((l,i)=>`<button data-i="${i}">${l}</button>`).join('');chooseCb=cb;open('choose')},
+  review(o){$('review').hidden=!o;if(o)$('rvPos').textContent=o.i+' / '+o.n+' 수'},
+  newLabel(t){$('newBtn').textContent=t}};
+function home(){if(cur)cur.destroy();cur=null;ctx.onClick=null;$('game').hidden=true;$('home').hidden=false;const st=Store.get('stats',{});
+  $('cards').innerHTML=ORDER.map(id=>{const g=Games[id],s=st[id];return`<button class="card" data-id="${id}"><span class="ic">${g.icon}</span><span class="nm"><b>${g.name}</b><small>${g.desc}</small></span><span class="rec">${s?`${s.w}승 ${s.l}패`+(s.d?` ${s.d}무`:''):''}</span></button>`}).join('')}
+function setup(id){G=Games[id];opts={mode:'ai',level:1,side:0,help:1};for(const o of G.options)opts[o.k]=o.def;Object.assign(opts,Store.get('opts2-'+id,{}));
+  if(opts.mode==='puz'&&!G.puzzles)opts.mode='ai';drawSetup();open('setup')}
+function drawSetup(){const gs=[{k:'mode',label:'상대',ch:[['ai','컴퓨터'],['pvp','둘이서']].concat(G.puzzles?[['puz','퍼즐']]:[])}];
+  if(opts.mode==='ai')gs.push({k:'level',label:'컴퓨터 수준',ch:LEVELS.map((n,i)=>[i,n])},{k:'side',label:'내 쪽',ch:G.sides.map((n,i)=>[i,n])});
+  if(opts.mode!=='puz')gs.push(...G.options);
+  if(G.hasHelp&&opts.mode!=='puz')gs.push({k:'help',label:'도움 표시',ch:[[1,'켬'],[0,'끔']]});
+  $('stTitle').textContent=G.name;
+  $('stBody').innerHTML=gs.map(g=>`<div class="grp"><label>${g.label}</label><div class="seg">${g.ch.map(([v,n])=>`<button data-k="${g.k}" data-v='${JSON.stringify(v)}' class="${opts[g.k]===v?'on':''}">${n}</button>`).join('')}</div></div>`).join('');
+  $('resumeBtn').hidden=!Store.get('save-'+G.id)}
+function start(resume){close('setup');if(!resume)Store.set('opts2-'+G.id,opts);const o=resume?resume.opts:{...opts};
+  $('home').hidden=true;$('game').hidden=false;
+  $('title').textContent=G.name+' · '+(o.mode==='ai'?LEVELS[o.level]:o.mode==='pvp'?'둘이서':'퍼즐');
+  $('game').className='wrap '+G.id;const B=$('board');B.className='board '+G.id;B.style.aspectRatio=G.aspect;B.innerHTML='';
+  cur=G.start(ctx,o,resume||null);window.scrollTo(0,0)}
+$('cards').addEventListener('click',e=>{const b=e.target.closest('.card');if(b)setup(b.dataset.id)});
+$('stBody').addEventListener('click',e=>{const b=e.target.closest('button[data-k]');if(!b)return;opts[b.dataset.k]=JSON.parse(b.dataset.v);drawSetup()});
+$('startBtn').addEventListener('click',()=>start(null));
+$('resumeBtn').addEventListener('click',()=>{const s=Store.get('save-'+G.id);if(s)start(s)});
+$('board').addEventListener('click',e=>{const d=e.target.closest('[data-s]');if(d&&ctx.onClick)ctx.onClick(+d.dataset.s)});
+$('choices').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!chooseCb)return;const cb=chooseCb;chooseCb=null;close('choose');cb(+b.dataset.i)});
+document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>{close(b.dataset.close);if(b.dataset.close==='choose')chooseCb=null}));
+$('undo').addEventListener('click',()=>cur&&cur.undo());
+$('hintBtn').addEventListener('click',()=>cur&&cur.hint());
+$('newBtn').addEventListener('click',()=>{if(!cur)return;if(cur.inProgress())open('confirmNew');else cur.restart()});
+$('okNew').addEventListener('click',()=>{close('confirmNew');cur&&cur.restart()});
+$('review').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&cur){const v=b.dataset.rv;cur.review(v==='first'||v==='last'?v:+v)}});
+$('back').addEventListener('click',home);
+$('ossBtn').addEventListener('click',()=>open('oss'));
+const SRC='https://github.com/dul-star/boardgames';if(SRC){$('ossSrc').hidden=false;$('ossLink').href=SRC;$('ossLink').textContent=SRC}
+$('rulesBtn').addEventListener('click',()=>{$('ruTitle').textContent=G.name+' 규칙';$('ruBody').innerHTML=G.rules;open('rules')});
+home();
+}
+</script>
+</body>
+</html>
