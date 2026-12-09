@@ -13,7 +13,7 @@ function bkPlay(st,p){if(st.b[p]||p===st.ko)return null;const{nb}=bkN(st.n),b=st
   for(const q of nb[p])if(b[q]===o){const g=bkGroup(b,q,nb);if(!g.libs.size)for(const s of g.stones){b[s]=0;cap.push(s)}}
   const g=bkGroup(b,p,nb);if(!g.libs.size)return null;
   const caps=st.caps.slice();caps[c]+=cap.length;
-  return{n:st.n,b,turn:o,ko:cap.length===1&&g.stones.length===1&&g.libs.size===1?cap[0]:-1,caps,pass:0,last:p,mv:st.mv+1,capd:cap.length}}
+  return{n:st.n,b,turn:o,ko:cap.length===1&&g.stones.length===1&&g.libs.size===1?cap[0]:-1,caps,pass:0,last:p,mv:st.mv+1,capd:cap.length,capL:cap}}
 const bkPass=st=>({n:st.n,b:st.b,turn:3-st.turn,ko:-1,caps:st.caps,pass:st.pass+1,last:-1,mv:st.mv+1,capd:0});
 function bkScore(b,n){const{nb}=bkN(n),N=n*n,s=[0,0,0],terr=new Int8Array(N),size=new Int16Array(N),seen=new Uint8Array(N);
   for(let p=0;p<N;p++){if(b[p]){s[b[p]]++;continue}if(seen[p])continue;const reg=[p];seen[p]=1;let mask=0;

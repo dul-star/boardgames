@@ -99,6 +99,7 @@ const R={id:'janggi',kind:'move',flips:true,sides:['초','한'],intro:'말을 �
   legal:st=>jLegal(st).filter(m=>!jRepBan(st,m)),apply:jApplyR,unsafe:jUnsafe,
   alert:st=>jCheck(st)?'장군!':st.face?'빅장!':'',
   verdict:st=>jVerdict(st),
+  fxWord:(st,ns,over)=>over&&/외통/.test(over.text)?'fx_wetong':ns.bik||(ns.face&&!st.face)?'fx_bigjang':jCheck(ns)?'fx_janggun':jCheck(st)?'fx_munggun':null,
   ai:jSmart,evalPos:jEngineEval,bar:['#1f9a55','#d8402f'],
   extras:[{label:'한 수 쉼',ok:st=>!jCheck(st),move:()=>({pass:true})}],
   render(v){const st=v.st,f=v.flip,g=JG[v.opts.glyph==='kor'?'kor':'han'],X=c=>5+(f?8-c:c)*10,Y=r=>5+(f?9-r:r)*10;
@@ -112,6 +113,7 @@ const R={id:'janggi',kind:'move',flips:true,sides:['초','한'],intro:'말을 �
       if(i===chk)s+=`<circle cx="${x}" cy="${y}" r="5.6" fill="#ff3b30" opacity=".75"/>`;
       if(p){const t=p.toUpperCase(),rad=t==='K'?4.7:(t==='A'||t==='P')?3.3:4.1,colr=p<'a'?'#0f6b3a':'#c0261c';let pts='';
         for(let k=0;k<8;k++){const a=(22.5+45*k)*Math.PI/180;pts+=(x+rad*Math.cos(a)).toFixed(2)+','+(y+rad*Math.sin(a)).toFixed(2)+' '}
+        if(v.opts.glyph!=='kor'){const z=rad*2.5;s+=`<image href="img/p/jg_${p<'a'?'c':'h'}${t}.png" x="${(x-z/2).toFixed(2)}" y="${(y-z/2-.3).toFixed(2)}" width="${z.toFixed(2)}" height="${z.toFixed(2)}" style="filter:drop-shadow(0 .5px .4px #0008)"/>`}else
         s+=`<polygon points="${pts}" fill="#f6e7c6" stroke="${colr}" stroke-width=".55"/><text x="${x}" y="${y}" dy=".36em" text-anchor="middle" font-size="${rad*1.15}" font-weight="700" fill="${colr}">${g[p]||g[t]}</text>`;
         if(i===v.sel)s+=`<circle cx="${x}" cy="${y}" r="5.2" fill="none" stroke="#f2c14e" stroke-width=".9"/>`}
       if(m)s+=p?`<circle cx="${x}" cy="${y}" r="5.1" fill="none" stroke="${m.bad?'#e0392b':'#1f8f3a'}" stroke-width=".9"/>`:`<circle cx="${x}" cy="${y}" r="1.7" fill="${m.bad?'#e0392b':'#1f8f3a'}" opacity=".85"/>`;
@@ -125,7 +127,7 @@ const R={id:'janggi',kind:'move',flips:true,sides:['초','한'],intro:'말을 �
   get puzzles(){return(typeof PUZ!=='undefined'&&PUZ.janggi)||[]},
   fromPuzzle:p=>{const st={b:[...p.b].map(ch=>ch==='.'?null:ch),turn:p.s,pass:0,n:0};st.keys=[jKey(st)];st.face=jFace(st.b);st.bik=false;return st}};
 Games.janggi={id:'janggi',name:'장기',desc:'초와 한이 궁을 겨루는 게임',sides:['초(선)','한'],hasHelp:true,puzzles:true,aspect:'9/10',
-  options:[{k:'tc',label:'시간',ch:[['b:300:30:3','5분+30초×3'],['b:600:30:3','10분+30초×3'],['b:1200:40:3','20분+40초×3'],['none','없음']],def:'b:600:30:3'},{k:'form',label:'상차림',ch:[['NEEN','마상상마'],['ENNE','상마마상'],['ENEN','상마상마'],['NENE','마상마상']],def:'NEEN'},{k:'glyph',label:'말 글자',ch:[['han','한자'],['kor','한글']],def:'han'}],
+  options:[{k:'tc',label:'시간',ch:[['b:300:30:3','5분+30초×3'],['b:600:30:3','10분+30초×3'],['b:1200:40:3','20분+40초×3'],['none','없음']],def:'b:600:30:3'},{k:'form',label:'상차림',ch:[['NEEN','마상상마'],['ENNE','상마마상'],['ENEN','상마상마'],['NENE','마상마상']],def:'NEEN'},{k:'glyph',label:'말',ch:[['han','입체(한자)'],['kor','평면(한글)']],def:'han'}],
   icon:'<svg viewBox="0 0 40 40"><rect width="40" height="40" rx="6" fill="#e3c58c"/><polygon points="29.2,23.8 23.8,29.2 16.2,29.2 10.8,23.8 10.8,16.2 16.2,10.8 23.8,10.8 29.2,16.2" fill="#f6e7c6" stroke="#c0261c" stroke-width="1.6"/><text x="20" y="25" font-size="13" font-weight="700" text-anchor="middle" fill="#c0261c">車</text></svg>',
   rules:'<li>초가 먼저 두고, 번갈아 말을 하나씩 움직여요.</li><li>상대 궁이 어디로도 피할 수 없게 공격하면(외통) 이겨요.</li><li>궁과 사는 궁성(X자 선이 있는 곳) 안에서만 움직여요. 초록 점은 갈 수 있는 자리, 빨간 점은 가면 손해 보고 잡히는 자리예요.</li><li>점수: 차 13, 포 7, 마 5, 상 3, 사 3, 졸·병 2. 한은 덤 1.5점을 받아요(초 72 : 한 73.5).</li><li>빅장: 두 궁이 사이에 아무것도 없이 마주 보면, 다음 사람이 풀어야 해요. 풀지 않으면 점수로 승부를 가려요.</li><li>장군이 아닐 때는 한 수 쉴 수 있어요. 둘 다 연달아 쉬면 점수로 가려요.</li><li>같은 장면을 세 번째로 만드는 수는 둘 수 없어요. 단 양쪽 모두 30점 미만이면 반복 시 무승부예요.</li><li>시간 제한이 있는 대국에서는 무르기와 힌트를 쓸 수 없어요.</li>',
   start:(ctx,o,r)=>(o.mode!=='pvp'&&FSF.start(),TurnGame(R,ctx,o,r))};

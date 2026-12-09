@@ -20,6 +20,8 @@ function akAI(S,me,lv){const[K,das,ps]=AKL[lv]||AKL[9],pairs=[];
   for(const{i,j}of pairs.slice(0,K)){const a0=Math.atan2(S[j].y-S[i].y,S[j].x-S[i].x);
     for(const da of das)for(const p of ps){const v0=AVMAX*Math.sqrt(p),a=a0+da,v=akEval(akSim(S,i,Math.cos(a)*v0,Math.sin(a)*v0),me);if(v>bv){bv=v;best={i,a,v0}}}}
   return{i:best.i,vx:Math.cos(best.a)*best.v0,vy:Math.sin(best.a)*best.v0}}
+/* 돌 그림(바둑돌과 같은 입체 그림) */
+const AKIMG=typeof Image!=='undefined'?[Object.assign(new Image(),{src:'img/p/st_b.png'}),Object.assign(new Image(),{src:'img/p/st_w.png'})]:[{},{}];
 Games.alkkagi={id:'alkkagi',noOnline:true,name:'알까기',desc:'돌을 튕겨 상대 돌을 밀어내는 게임',sides:['흑(선)','백'],aspect:'1',
   options:[{k:'cnt',label:'돌 개수',ch:[[5,'5개'],[7,'7개']],def:5}],
   icon:'<svg viewBox="0 0 40 40"><rect width="40" height="40" rx="6" fill="#d9b46a"/><circle cx="12" cy="28" r="6" fill="#111"/><circle cx="27" cy="13" r="6" fill="#fff"/><path d="M16 24l6-6" stroke="#3aa0ff" stroke-width="2" stroke-dasharray="2 2"/></svg>',
@@ -52,7 +54,7 @@ Games.alkkagi={id:'alkkagi',noOnline:true,name:'알까기',desc:'돌을 튕겨 �
       for(const s of S){if(s.out)continue;const[x,y]=T(s.x,s.y),gr=g.createRadialGradient((x-1.5)*u,(y-1.7)*u,.5*u,x*u,y*u,AR*u);
         if(s.c){gr.addColorStop(0,'#fff');gr.addColorStop(.7,'#ebe8e1');gr.addColorStop(1,'#b9b3a7')}else{gr.addColorStop(0,'#6a6a6a');gr.addColorStop(.5,'#1c1c1c');gr.addColorStop(1,'#000')}
         g.fillStyle='#0004';g.beginPath();g.arc((x+.5)*u,(y+.8)*u,AR*u,0,7);g.fill();
-        g.fillStyle=gr;g.beginPath();g.arc(x*u,y*u,AR*u,0,7);g.fill();
+        const im=AKIMG[s.c?1:0];if(im.complete&&im.naturalWidth)g.drawImage(im,(x-AR*1.09)*u,(y-AR*1.09)*u,AR*2.18*u,AR*2.18*u);else{g.fillStyle=gr;g.beginPath();g.arc(x*u,y*u,AR*u,0,7);g.fill()}
         if(phase==='aim'&&!over&&s.c===turn&&mine()){g.strokeStyle='#f2c14e';g.lineWidth=.7*u;g.beginPath();g.arc(x*u,y*u,(AR+.5)*u,0,7);g.stroke()}}
       if(drag){const sh=shotOf(),s=S[drag.i],[x,y]=T(s.x,s.y),[px,py]=T(drag.x,drag.y);g.strokeStyle='#fff8';g.lineWidth=.5*u;g.beginPath();g.moveTo(x*u,y*u);g.lineTo(px*u,py*u);g.stroke();if(sh)arrow(u,s,sh.vx,sh.vy,'#c8281e')}
       if(hintShot&&phase==='aim')arrow(u,S[hintShot.i],hintShot.vx,hintShot.vy,'#3aa0ff')}
@@ -60,7 +62,7 @@ Games.alkkagi={id:'alkkagi',noOnline:true,name:'알까기',desc:'돌을 튕겨 �
     function loop(ts){if(dead)return;const dt=last?Math.min(.05,(ts-last)/1000):1/60;last=ts;acc+=dt;let mv=true;while(acc>=1/120&&mv){mv=akStep(S,1/120);acc-=1/120}
       draw();if(mv)raf=requestAnimationFrame(loop);else endTurn()}
     function endTurn(){const a=cnt(0),b=cnt(1);
-      if(!a||!b){const w=a?0:b?1:-1;over={w,text:w<0?'무승부':ai?(w===human?'승리! 상대 돌을 모두 밀어냈어요':'패배 — 내 돌이 모두 나갔어요'):sides[w]+' 승리'};phase='over';
+      if(!a||!b){const w=a?0:b?1:-1;over={w,text:w<0?'무승부':ai?(w===human?'승리! 상대 돌을 모두 밀어냈어요':'패배 — 내 돌이 모두 나갔어요'):sides[w]+' 승리'};phase='over';Fx.word(w<0?'fx_draw':ai?(w===human?'fx_win':'fx_lose'):'fx_win',1600);
         if(ai&&!counted){counted=true;addStat('alkkagi',w===human?'w':w<0?'d':'l')}Store.del('save-alkkagi');snaps.push({S:cp(),turn});ui();draw();return}
       turn=1-turn;phase='aim';snaps.push({S:cp(),turn});save();ui();draw();if(!mine())aiGo()}
     function aiGo(){phase='ai';ui();timer=setTimeout(()=>{if(!dead)shoot(akAI(S,turn,opts.level))},650)}

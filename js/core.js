@@ -8,6 +8,21 @@ const LEVELS=Array.from({length:10},(_,i)=>(i+1)+'단계');
 function addStat(id,k){const s=Store.get('stats',{});s[id]=s[id]||{w:0,l:0,d:0};s[id][k]++;Store.set('stats',s)}
 
 /* 효과음 (짧은 합성음) */
+/* 연출: 장군!·체크! 같은 글자, 잡기·잡힘 효과. 그림은 제미나이로 받은 것. 누르면 바로 건너뛴다 */
+const Fx={on:true,q:[],busy:false,
+  word(name,ms=1100){if(!Fx.on||typeof document==='undefined')return;Fx.q.push({name,ms});if(!Fx.busy)Fx.next()},
+  next(){const it=Fx.q.shift();if(!it){Fx.busy=false;return}Fx.busy=true;
+    const L=document.getElementById('fxLayer');if(!L){Fx.busy=false;return}
+    const img=document.createElement('img');img.src='img/fx/'+it.name+'.png';img.className='fxw';img.alt='';
+    const sk=document.createElement('button');sk.className='fxskip';sk.textContent='건너뛰기';
+    let done=false;const end=()=>{if(done)return;done=true;img.remove();sk.remove();L.classList.remove('on');L.onclick=null;clearTimeout(t);Fx.next()};
+    L.append(img,sk);L.classList.add('on');L.onclick=end;sk.onclick=e=>{e.stopPropagation();Fx.q.length=0;end()};const t=setTimeout(end,it.ms)},
+  /* 판 위 한 칸에 잡기(hit)·잡힘(break) 효과 */
+  at(s,kind){if(!Fx.on||typeof document==='undefined')return;const b=document.getElementById('board'),el=b&&b.querySelector(`[data-s="${s}"]`);if(!el)return;
+    const r=el.getBoundingClientRect(),z=Math.max(r.width,r.height)*2.6;
+    const i=document.createElement('img');i.src='img/fx/'+kind+'.png';i.className='fxa';i.alt='';
+    i.style.cssText=`left:${r.left+r.width/2-z/2}px;top:${r.top+r.height/2-z/2}px;width:${z}px;height:${z}px`;
+    document.body.appendChild(i);setTimeout(()=>i.remove(),650)}};
 const Sfx={on:true,ac:null,play(k){if(!Sfx.on||typeof window==='undefined')return;try{const A=Sfx.ac||(Sfx.ac=new(window.AudioContext||window.webkitAudioContext)());if(A.state==='suspended')A.resume();
   const t=A.currentTime,o=A.createOscillator(),g=A.createGain(),f={move:[520,.05],cap:[300,.1],end:[660,.3],shot:[220,.07]}[k]||[500,.05];
   o.type='triangle';o.frequency.setValueAtTime(f[0],t);o.frequency.exponentialRampToValueAtTime(f[0]*.5,t+f[1]);g.gain.setValueAtTime(.25,t);g.gain.exponentialRampToValueAtTime(.001,t+f[1]);
@@ -35,7 +50,7 @@ function stoneBoardSVG(n,o){
   const sp={9:[2,4,6],13:[3,6,9],15:[3,7,11],19:[3,9,15]}[n]||[];
   for(let i=0;i<3;i++)for(let j=0;j<3;j++){if(n===9&&(i===1)!==(j===1))continue;s+=`<circle cx="${X(sp[j])}" cy="${X(sp[i])}" r="${S*.1}" fill="#3b2a1a"/>`}
   for(let p=0;p<n*n;p++){const v=o.get(p),x=X(p%n),y=X(p/n|0),mk=o.marks&&o.marks.get(p);
-    if(v){s+=`<circle cx="${x}" cy="${y}" r="${S*.46}" fill="url(#g${v===1?'B':'W'})"/>`;
+    if(v){s+=`<image href="img/p/st_${v===1?'b':'w'}.png" x="${x-S*.5}" y="${y-S*.5}" width="${S}" height="${S}"/>`;
       if(p===o.last)s+=`<circle cx="${x}" cy="${y}" r="${S*.15}" fill="${v===1?'#fff':'#111'}" opacity=".9"/>`;
       const nn=o.nums&&o.nums.get(p);if(nn)s+=`<text x="${x}" y="${y}" dy=".35em" text-anchor="middle" font-size="${S*(nn>99?.36:.46)}" font-weight="700" fill="${v===1?'#fff':'#111'}">${nn}</text>`;
       if(mk==='tb'||mk==='tw')s+=`<rect x="${x-S*.14}" y="${y-S*.14}" width="${S*.28}" height="${S*.28}" fill="${mk==='tb'?'#111':'#fff'}" stroke="#c8281e" stroke-width="${S*.05}"/>`;
@@ -115,6 +130,12 @@ function TurnGame(R,ctx,opts,resume){
     if(net&&!rem)net.send(m,clk?clk.left[mover]:0);
     states.push(R.apply(st,m));moves.push(m);sel=-1;selMoves=[];hint=null;an=null;ov=null;
     over=R.verdict(cur(),states);ctx.help(txt);Sfx.play(over?'end':m.cap||cur().capd?'cap':'move');
+    if(!isPuz)setTimeout(()=>{if(dead)return;
+      const ns=cur(),cnt=s=>Array.isArray(s.b)?s.b.filter(Boolean).length:0;
+      if(R.kind!=='place'&&m.t!=null&&cnt(ns)<cnt(st)){Fx.at(m.t,'fx_hit');Fx.at(m.t,'fx_break')}
+      if(ns.capL&&ns.capL.length)for(const q of ns.capL)Fx.at(q,'fx_break');
+      const w=R.fxWord&&R.fxWord(st,ns,over);if(w)Fx.word(w,over?1300:900);
+      if(over&&!R.fxWordOnly)Fx.word(over.w<0?'fx_draw':(vs?(over.w===human?'fx_win':'fx_lose'):'fx_win'),1600)},30);
     if(isPuz){
       if(over&&over.w===human){over={w:human,text:'정답!'};Store.set('puz-'+R.id,opts.pi+1)}
       else if(over||(mover===human&&(moves.length+1)/2>=puz.n)){over=null;ctx.help('다시 생각해 보세요.');thinking=true;draw();timer=setTimeout(()=>{init();draw()},1000);return}}

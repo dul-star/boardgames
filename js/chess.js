@@ -83,7 +83,8 @@ function chUnsafe(st,m){const n=make(st,m),me=st.turn,p=n.b[m.t],t=p.toUpperCase
 const GL={K:'♚',Q:'♛',R:'♜',B:'♝',N:'♞',P:'♟'};
 const NAME={K:'킹',Q:'퀸',R:'룩',B:'비숍',N:'나이트',P:'폰'};
 const HOW={K:'모든 방향으로 한 칸. 잡히면 지는 말이에요.',Q:'가로·세로·대각선으로 원하는 만큼.',R:'가로·세로로 원하는 만큼.',B:'대각선으로 원하는 만큼.',N:'L자로 이동. 다른 말을 뛰어넘어요.',P:'앞으로 한 칸(처음엔 두 칸). 잡을 땐 앞 대각선.'};
-const glyph=p=>`<span class="pc ${col(p)}">${GL[p.toUpperCase()]}︎</span>`;
+/* 말 그림: 제미나이로 받은 입체 말 그림(3D 모델 렌더로 교체 예정) */
+const glyph=p=>`<img class="pc pci" src="img/p/ch_${col(p)}${p.toUpperCase()}.png" alt="${NAME[p.toUpperCase()]}" draggable="false">`;
 const sqn=s=>'abcdefgh'[s&7]+(8-(s>>3));
 const key=st=>st.b.map(p=>p||'.').join('')+st.turn+(st.cs.K?1:0)+(st.cs.Q?1:0)+(st.cs.k?1:0)+(st.cs.q?1:0)+st.ep;
 /* 스톡피시 연결 (중급 이상과 힌트·퍼즐에 사용) */
@@ -124,6 +125,7 @@ const R={id:'chess',kind:'move',flips:true,sides:['흰색','검은색'],intro:'�
     return n>=5?{w:-1,text:'같은 장면 5번 — 무승부'}:null},
   claim(st,states){const k=key(st);let n=0;for(const s of states)if(key(s)===k)n++;return n>=3?'같은 장면 3번':st.half>=100?'50수 규칙':null},
   canOffer:()=>true,
+  fxWord:(st,ns,over)=>over&&/체크메이트/.test(over.text)?'fx_mate':!over&&inCheck(ns)?'fx_check':null,
   /* 시간 초과(6.9): 이긴 쪽이 어떤 수로도 외통을 만들 수 없으면 무승부 */
   flag(st,pid){const wc=pid===0?'b':'w',mine=st.b.filter(p=>p&&col(p)===wc&&p.toUpperCase()!=='K'),theirs=st.b.filter(p=>p&&col(p)!==wc&&p.toUpperCase()!=='K');
     const cant=!mine.length||(mine.length===1&&'NBnb'.includes(mine[0])&&!theirs.length);
