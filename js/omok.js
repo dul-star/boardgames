@@ -66,9 +66,10 @@ function oBest(st,lv){const b=st.b.slice(),me=st.turn,op=3-me,rule=st.rule,top=o
   O_DL=Infinity;return{p:pick}}
 /* 랩피 연결 (상급·고수와 힌트에 사용) */
 const RF=EngineWorker('js/rfworker.js');
-/* 단계마다 탐색량만 다르고, 언제나 찾은 수 가운데 가장 좋은 수를 둔다 */
-const ON=[100,300,1000,3000,8000,20000,50000,120000,300000,0];
-function oSmart(st,lv){if(!st.n)return{p:112};if(RF.fail)return oBest(st,4);const n=ON[lv]==null?0:ON[lv];
+/* 1~3단계는 직접 만든 컴퓨터(모양 점수 → 4 연속 수읽기 얕게 → 깊게), 4~10단계는 랩피(탐색량 300~무제한).
+   어느 단계든 찾은 수 가운데 가장 좋은 수를 두고, 일부러 실수하지 않는다. 경계는 맞대결로 정했다. */
+const ON=[300,3000,10000,30000,100000,300000,0];
+function oSmart(st,lv){if(!st.n)return{p:112};if(lv<3)return oBest(st,lv+2);if(RF.fail)return oBest(st,4);const n=ON[lv-3]==null?0:ON[lv-3];
   const q={rule:st.rule==='renju'?4:0,ms:n?8000:3000,nodes:n,stones:st.h.map(([x,y,c])=>[x,y,c===st.turn?1:2])};
   return RF.ask(q,20000).then(r=>{if(r&&r.x!=null){const p=r.y*15+r.x;if(p>=0&&p<225&&!st.b[p]&&!(st.rule==='renju'&&st.turn===1&&oForbid(st.b.slice(),p)))return{p}}return oBest(st,4)})}
 function oEvalPos(st){if(RF.fail)return null;if(!st.n)return{wr:.5,best:{p:112}};

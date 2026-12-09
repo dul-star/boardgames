@@ -48,10 +48,11 @@ function kgStart(){if(KG.w||KG.fail)return;try{KG.w=new Worker('js/kgworker.js')
   KG.w.onmessage=e=>{const d=e.data;if(d.ready===false){kgFail();return}if(d.id){const f=KG.pend.get(d.id);KG.pend.delete(d.id);if(f)f(d.r)}};
   KG.w.onerror=kgFail}
 function kgAsk(q){kgStart();return new Promise(res=>{if(KG.fail)return res(null);const id=++KG.seq;KG.pend.set(id,res);KG.w.postMessage({id,q})})}
-/* 단계마다 생각하는 양(방문 수)만 다르고, 언제나 찾은 수 가운데 가장 좋은 수를 둔다 */
-const BKV=[2,3,5,8,14,24,40,64,100,160];
-function bkSmart(st,lv){if(KG.fail||typeof Worker==='undefined')return bkAI(st);
-  return kgAsk({size:19,komi:KOMI,rules:'chinese',moves:st.h,visits:BKV[lv]||160,maxTime:10,continue:false}).then(r=>{
+/* 1단계는 직접 만든 규칙 기반 컴퓨터, 2~10단계는 카타고(방문 수 2~160).
+   어느 단계든 찾은 수 가운데 가장 좋은 수를 두고, 일부러 실수하지 않는다. 경계는 맞대결로 정했다. */
+const BKV=[2,4,8,14,24,40,64,100,160];
+function bkSmart(st,lv){if(lv<1||KG.fail||typeof Worker==='undefined')return bkAI(st);
+  return kgAsk({size:19,komi:KOMI,rules:'chinese',moves:st.h,visits:BKV[lv-1]||160,maxTime:10,continue:false}).then(r=>{
     if(!r||r.error||!r.moveInfos||!r.moveInfos.length)return bkAI(st);
     return bkParse(st,r.moveInfos.slice().sort((a,b)=>a.order-b.order)[0].move)||bkAI(st)})}
 const bkName=p=>'ABCDEFGHJKLMNOPQRST'[p%19]+(19-(p/19|0));

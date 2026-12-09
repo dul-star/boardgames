@@ -101,10 +101,11 @@ function chFEN(st){let s='';for(let r=0;r<8;r++){let e=0;for(let c=0;c<8;c++){co
   return`${s} ${st.turn} ${cs||'-'} ${st.ep>=0?sqn(st.ep):'-'} ${st.half} ${st.full}`}
 function chUci(st,u){if(!u||u.length<4)return null;const f=(8-+u[1])*8+u.charCodeAt(0)-97,t=(8-+u[3])*8+u.charCodeAt(2)-97,pr=u[4]?u[4].toUpperCase():null;
   return legal(st).find(m=>m.f===f&&m.t===t&&(m.pr||null)===pr)||null}
-/* 단계마다 생각하는 깊이만 다르고, 언제나 찾은 수 가운데 가장 좋은 수를 둔다 */
-const CHD=[1,2,3,4,5,6,8,10,13,16];
-function chSmart(st,lv){const d=CHD[lv]||16,own=()=>chBest(st,Math.min(d,5),0,1500);if(SF.fail)return own();
-  return sfAsk(chFEN(st),d,3000).then(r=>(r&&chUci(st,r.best))||own())}
+/* 1~4단계는 직접 만든 컴퓨터(1~4수 앞), 5~10단계는 스톡피시(깊이 5~16).
+   어느 단계든 찾은 수 가운데 가장 좋은 수를 두고, 일부러 실수하지 않는다. 경계는 맞대결로 정했다. */
+const CHD=[5,6,8,10,13,16];
+function chSmart(st,lv){const own=d=>chBest(st,d,0,1500);if(lv<4)return own(lv+1);if(SF.fail)return own(4);
+  return sfAsk(chFEN(st),CHD[lv-4]||16,3000).then(r=>(r&&chUci(st,r.best))||own(4))}
 function chEval(st){if(SF.fail)return null;return sfAsk(chFEN(st),0,120).then(r=>{if(!r)return null;let w=.5;if(r.sc)w=r.sc.t==='mate'?(r.sc.v>0?1:0):1/(1+Math.pow(10,-r.sc.v/400));
   return{wr:st.turn==='w'?w:1-w,best:chUci(st,r.best)}})}
 const R={id:'chess',kind:'move',flips:true,sides:['흰색','검은색'],intro:'말을 누르면 갈 수 있는 칸이 표시돼요.',

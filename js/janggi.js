@@ -63,11 +63,12 @@ function jUci(st,u){const m=u&&/^([a-i])(\d+)([a-i])(\d+)$/.exec(u);if(!m)return
   const f=(10-+m[2])*9+m[1].charCodeAt(0)-97,t=(10-+m[4])*9+m[3].charCodeAt(0)-97;
   if(f===t)return jCheck(st)?null:{pass:true};
   const L=jLegal(st).find(x=>x.f===f&&x.t===t);return L?{f:L.f,t:L.t,cap:L.cap}:null}
-/* 단계마다 생각하는 깊이만 다르고, 언제나 찾은 수 가운데 가장 좋은 수를 둔다 */
-const JD=[1,2,3,4,5,6,8,10,12,14];
-function jSmart(st,lv){const d=JD[lv]||14,own=()=>jBest(st,Math.min(d,4),0,1500);if(FSF.fail)return own();
-  return FSF.ask({fen:jFEN(st),depth:d,ms:3000},20000).then(r=>(r&&jUci(st,r.best))||own())}
-function jEval(st){if(FSF.fail)return null;return FSF.ask({fen:jFEN(st),ms:120},20000).then(r=>{if(!r||!r.best)return null;let w=.5;if(r.sc)w=r.sc.t==='mate'?(r.sc.v>0?1:0):1/(1+Math.pow(10,-r.sc.v/400));
+/* 1~4단계는 직접 만든 컴퓨터(1~4수 앞), 5~10단계는 페어리 스톡피시(깊이 5~14).
+   어느 단계든 찾은 수 가운데 가장 좋은 수를 두고, 일부러 실수하지 않는다. 경계는 맞대결로 정했다. */
+const JD=[5,6,8,10,12,14];
+function jSmart(st,lv){const own=d=>jBest(st,d,0,1500);if(lv<4)return own(lv+1);if(FSF.fail)return own(4);
+  return FSF.ask({fen:jFEN(st),depth:JD[lv-4]||14,ms:3000},20000).then(r=>(r&&jUci(st,r.best))||own(4))}
+function jEngineEval(st){if(FSF.fail)return null;return FSF.ask({fen:jFEN(st),ms:120},20000).then(r=>{if(!r||!r.best)return null;let w=.5;if(r.sc)w=r.sc.t==='mate'?(r.sc.v>0?1:0):1/(1+Math.pow(10,-r.sc.v/400));
   return{wr:st.turn===0?w:1-w,best:jUci(st,r.best)}})}
 {
 const JG={han:{K:'楚',k:'漢',A:'士',R:'車',C:'包',N:'馬',E:'象',P:'卒',p:'兵'},kor:{K:'초',k:'한',A:'사',R:'차',C:'포',N:'마',E:'상',P:'졸',p:'병'}};
@@ -86,7 +87,7 @@ const R={id:'janggi',kind:'move',flips:true,sides:['초','한'],intro:'말을 �
     if(st.n>=400)return{w:-1,text:'수가 너무 길어져 무승부'};
     const k=key(st);let n=0;for(const s of states)if(key(s)===k)n++;
     return n>=4?{w:-1,text:'같은 장면이 반복되어 무승부'}:null},
-  ai:jSmart,evalPos:jEval,bar:['#1f9a55','#d8402f'],
+  ai:jSmart,evalPos:jEngineEval,bar:['#1f9a55','#d8402f'],
   extras:[{label:'한 수 쉼',ok:st=>!jCheck(st),move:()=>({pass:true})}],
   render(v){const st=v.st,f=v.flip,g=JG[v.opts.glyph==='kor'?'kor':'han'],X=c=>5+(f?8-c:c)*10,Y=r=>5+(f?9-r:r)*10;
     let s='<svg viewBox="0 0 90 100" class="jb">';
