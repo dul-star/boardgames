@@ -146,12 +146,13 @@ const R={id:'chess',kind:'move',motion:(st,m)=>st.b[m.f]&&st.b[m.f].toUpperCase(
   info(st,side){const need={P:8,N:2,B:2,R:2,Q:1},mine=side===0;let out='';
     for(const p of st.b)if(p&&(p<'a')!==mine&&need[p.toUpperCase()]!=null)need[p.toUpperCase()]--;
     for(const t of'QRBNP')for(let i=0;i<need[t];i++)out+=glyph(mine?t.toLowerCase():t);
-    return out},
+    return out?`<small class="capl">잡은 말</small>${out}`:''},
   moveText(st,m){const p=st.b[m.f];let s=`${glyph(p)}<span>${NAME[p.toUpperCase()]} ${sqn(m.f)} → ${sqn(m.t)}`;
     if(m.flag==='OO'||m.flag==='OOO')s+=' (캐슬링: 룩도 함께 이동)';
     if(m.flag==='ep')s+=' (앙파상: 옆의 폰을 잡음)';
     if(m.pr)s+=` (${NAME[m.pr]}으로 승격)`;
     return s+'</span>'},
+  stuckWhy(st,s){if(inCheck(st))return'체크를 막아야 해요';if(gen(st).some(m=>m.f===s))return'움직이면 킹이 잡혀요';return'길이 막혀 있어요'},
   pieceHelp(st,s){const p=st.b[s],t=p.toUpperCase();return`${glyph(p)}<span><b>${NAME[t]}</b> ${HOW[t]}</span>`},
   choice:(st,m)=>glyph(st.turn==='w'?m.pr:m.pr.toLowerCase()),
   get puzzles(){return(typeof PUZ!=='undefined'&&PUZ.chess)||[]},

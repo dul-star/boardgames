@@ -36,9 +36,9 @@ Games.alkkagi={id:'alkkagi',noOnline:true,name:'알까기',desc:'돌을 튕겨 �
         if(opts.cnt===7)for(const x of[34,66])A.push({x,y:c?8:92,vx:0,vy:0,c,out:false})}return A}
     function save(){Store.set('save-alkkagi',{opts,S,turn,counted})}
     function init(){cancelAnimationFrame(raf);clearTimeout(timer);S=layout();turn=0;phase='aim';over=null;counted=false;drag=null;hintShot=null;snaps=[{S:cp(),turn}];ctx.help('내 돌을 뒤로 당겼다 놓으면 튕겨요.');ui();draw();if(!mine())aiGo()}
-    function ui(){if(dead)return;const bot=ai?human:0,nm=s=>ai?(s===human?'나':'컴퓨터'):sides[s],row=s=>`<span class="who">${nm(s)}</span><i class="st ${s?'w':'b'}"></i>남은 돌 ${cnt(s)}`;
+    function ui(){if(dead)return;const bot=ai?human:0,nm=s=>ai?(s===human?'나':'상대방'):sides[s],row=s=>`<span class="who">${nm(s)}</span><i class="st ${s?'w':'b'}"></i>남은 돌 ${cnt(s)}`;
       ctx.info(row(1-bot),row(bot));
-      ctx.status(over?over.text:ai?(turn===human?'내 차례':'컴퓨터 차례'):sides[turn]+' 차례',over?'over':'');
+      ctx.status(over?over.text:ai?(turn===human?'내 차례':'상대방 차례'):sides[turn]+' 차례',over?'over':'');
       ctx.buttons({undo:(phase==='aim'||!!over)&&snaps.length>1,hint:phase==='aim'&&!over&&mine()});
       ctx.extras([]);ctx.review(null);ctx.newLabel('새 게임')}
     const T=(x,y)=>flip?[100-x,100-y]:[x,y];

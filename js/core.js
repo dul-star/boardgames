@@ -137,7 +137,7 @@ function stoneBoardSVG(n,o){
 function TurnGame(R,ctx,opts,resume){
   let seq=0,an=null,ov=null,clk=null,tickT=0,states,moves,sel=-1,selMoves=[],hint=null,thinking=false,over=null,rv=null,timer=0,dead=false,counted=false,puz=null;
   const net=opts.net||null,ai=opts.mode==='ai',isPuz=opts.mode==='puz',vs=ai||!!net;let human=net?net.side:opts.side|0;
-  const oppName=()=>net?net.name:'컴퓨터';
+  const oppName=()=>net?net.name:'상대방';
   const cur=()=>states[states.length-1];
   const myTurn=()=>!(vs||isPuz)||R.turn(cur())===human;
   const sname=(st,s)=>R.sideName?R.sideName(st,s):R.sides[s];
@@ -155,7 +155,8 @@ function TurnGame(R,ctx,opts,resume){
     if(tc.f)clk.left[pid]+=tc.inc-el;else if(clk.byo[pid])clk.left[pid]=tc.per;else clk.left[pid]-=el;clk.t0=Date.now()}
   function showClk(){if(!clk||typeof document==='undefined')return;const run=clkOn()?R.turn(cur()):-1;
     for(const e of document.querySelectorAll('.clk[data-pid]')){const p=+e.dataset.pid,L=clkLeft(p);
-      e.textContent=clk.byo[p]?`초읽기 ${Math.max(0,Math.ceil(L/1000))}초 ×${clk.n[p]}`:fmtT(L)+(clk.tc.b?` +${clk.tc.per/1000}초×${clk.n[p]}`:'');
+      if(!e.firstChild||e.firstChild.className!=='hg')e.innerHTML='<i class="hg"></i><span class="tt"></span>';
+      e.lastChild.textContent=clk.byo[p]?`초읽기 ${Math.max(0,Math.ceil(L/1000))}초 ×${clk.n[p]}`:fmtT(L)+(clk.tc.b?` +${clk.tc.per/1000}초×${clk.n[p]}`:'');
       e.className='clk'+(p===run?' run':'')+(p===run&&L<10000?' low':'')}}
   function finish(o){if(over)return;over=o;seq++;thinking=false;clearTimeout(timer);
     if(vs&&!counted){counted=true;const k=over.w===human?'w':over.w<0?'d':'l';addStat(R.id,k);
@@ -168,7 +169,8 @@ function TurnGame(R,ctx,opts,resume){
     else states=[R.init(opts)];
     moves=[];over=null;rv=null;sel=-1;selMoves=[];hint=null;thinking=false;counted=false;an=null;ov=null}
   function persist(){if(!isPuz&&!net)Store.set('save-'+R.id,{opts,moves,counted,clk:clk&&{left:clk.left,n:clk.n,byo:clk.byo}})}
-  const nm=s=>vs?(s===human?'나':net?`${net.name} <small>${typeof rankName==='function'?rankName(R.id,net.rate):''}</small>`:'컴퓨터'):isPuz?(s===human?'나':'상대'):sname(cur(),s);
+  const sc=s=>`<small class="sidec">· ${sname(cur(),s).replace(/\(.*\)/,'')}</small>`;
+  const nm=s=>vs?(s===human?'나'+sc(s):net?`${net.name} <small>${typeof rankName==='function'?rankName(R.id,net.rate):''}</small>`+sc(s):'상대방'+sc(s)):isPuz?(s===human?'나':'상대방')+sc(s):sname(cur(),s);
   function draw(){if(dead)return;
     const st=rv!=null?states[rv]:cur(),k=rv!=null?rv:moves.length,live=rv==null;
     const targets=new Map();if(live)for(const m of selMoves)targets.set(m.t,m);
@@ -178,8 +180,8 @@ function TurnGame(R,ctx,opts,resume){
     ctx.info(`<span class="who">${nm(1-bot)}</span>`+R.info(st,1-bot)+ck(1-bot),`<span class="who">${nm(bot)}</span>`+R.info(st,bot)+ck(bot));
     let t,c='';
     if(over){t=over.text;c='over'}
-    else if(thinking)t=net?'상대 차례':'컴퓨터가 생각 중…';
-    else{const s=R.turn(st);t=isPuz?`${puz.t} (${opts.pi+1}/${R.puzzles.length})`:vs?(s===human?'내 차례':(net?'상대 차례':'컴퓨터 차례')):sname(st,s)+' 차례';
+    else if(thinking)t=net?'상대 차례':'상대방이 생각 중…';
+    else{const s=R.turn(st);t=isPuz?`${sname(st,s).replace(/\(.*\)/,'')} 차례 · ${puz.t} (${opts.pi+1}/${R.puzzles.length})`:vs?(s===human?'내 차례':(net?'상대 차례':'상대방 차례')):sname(st,s)+' 차례';
       if(R.phaseText){const ph=R.phaseText(st);if(ph)t=ph+' · '+t}
       const a=R.alert&&R.alert(st);if(a){t=a+' '+t;c='check'}}
     ctx.status(t,c);
@@ -221,9 +223,9 @@ function TurnGame(R,ctx,opts,resume){
   function offer(){const s=R.turn(cur());
     if(net){if(net.human){net.offer();ctx.help('무승부를 제안했어요.')}else{ctx.help('상대가 생각 중…');const tk=seq;net.wantDraw(cur()).then(ok=>{if(dead||tk!==seq||over)return;if(ok)finish({w:-1,text:'합의 무승부',why:'합의 무승부'});else{ctx.help('상대가 무승부 제안을 거절했어요.');draw()}})}return}
     if(!ai){ctx.ask(`${who(s)}이(가) 무승부를 제안했어요. ${who(1-s)}, 받을까요?`,'받기',()=>finish({w:-1,text:'합의 무승부'}));return}
-    ctx.help('컴퓨터가 생각 중…');const tk=seq;Promise.resolve(R.evalPos?R.evalPos(cur()):null).then(e=>{if(dead||tk!==seq)return;
+    ctx.help('상대방이 생각 중…');const tk=seq;Promise.resolve(R.evalPos?R.evalPos(cur()):null).then(e=>{if(dead||tk!==seq)return;
       const ac=R.colorOf?R.colorOf(cur(),1-human):1-human,aiWin=e?(ac===0?e.wr:1-e.wr):1;
-      if(e&&aiWin<=.55)finish({w:-1,text:'합의 무승부'});else{ctx.help('컴퓨터가 무승부 제안을 거절했어요.');draw()}})}
+      if(e&&aiWin<=.55)finish({w:-1,text:'합의 무승부'});else{ctx.help('상대방이 무승부 제안을 거절했어요.');draw()}})}
   function aiTurn(){thinking=true;draw();const tk=seq;timer=setTimeout(async()=>{
       const st=cur(),cl=R.claim&&!isPuz&&R.claim(st,states);
       if(cl&&R.evalPos){const e=await R.evalPos(st);if(dead||tk!==seq)return;if(e){const w=(R.color||R.turn)(st)===0?e.wr:1-e.wr;if(w<.5)return finish({w:-1,text:cl+' — 무승부'})}}
@@ -240,7 +242,7 @@ function TurnGame(R,ctx,opts,resume){
       if(ms.length===1){commit(ms[0]);return}}
     if(R.owner(st,s)===R.turn(st)&&s!==sel){sel=s;selMoves=R.legal(st).filter(m=>m.f===s);
       if(opts.help!==0&&R.unsafe)for(const m of selMoves)m.bad=R.unsafe(st,m);
-      ctx.help(R.pieceHelp(st,s,opts)+(selMoves.length?'':' — 지금은 갈 곳이 없어요.'))}
+      const why=selMoves.length?'':(R.stuckWhy?R.stuckWhy(st,s):'갈 곳이 없어요.');ctx.help(opts.desc===0?(why?`<span><b>${why}</b></span>`:''):R.pieceHelp(st,s,opts)+(why?` — <b>${why}</b>`:''))}
     else{sel=-1;selMoves=[]}
     draw()}
   function undo(){if(thinking||!moves.length)return;const back=()=>{states.pop();moves.pop()};back();
@@ -248,7 +250,7 @@ function TurnGame(R,ctx,opts,resume){
     over=null;rv=null;sel=-1;selMoves=[];hint=null;an=null;ov=null;ctx.help('한 수 물렀어요.');persist();draw();if(!myTurn())aiTurn()}
   function doHint(){if(thinking||over||!myTurn())return;ctx.help('추천 수를 찾는 중…');thinking=true;draw();
     const tk=seq,st=cur();timer=setTimeout(()=>Promise.resolve(R.hint&&!isPuz?R.hint(st,opts):R.ai(st,9,opts)).then(m=>{if(dead||tk!==seq)return;thinking=false;hint=m;sel=-1;selMoves=[];ctx.help(m?(m.note||'추천: '+R.moveText(st,m)):'추천할 수가 없어요.');draw()}),40)}
-  function restart(){if(net){if(ctx.again)ctx.again();return}if(!isPuz)Store.del('save-'+R.id);init();clkNew();ctx.help(R.intro);draw();if(!myTurn())aiTurn()}
+  function restart(){if(net){if(ctx.again)ctx.again();return}if(!isPuz)Store.del('save-'+R.id);init();clkNew();ctx.help(isPuz?'정답 수를 찾으세요.':R.intro);draw();if(!myTurn())aiTurn()}
   function review(d){if(!over)return;let i=rv==null?moves.length:rv;i=d==='first'?0:d==='last'?moves.length:d&&d.to!=null?d.to:Math.max(0,Math.min(moves.length,i+d));rv=i===moves.length?null:i;
     if(an&&!an.busy&&i>0){const q=an.q[i-1],b=an.best[i-1];ctx.help(`<span>${i}수 · <b class="q q${q}">${QNAME[q]}</b>${q>1&&b?' · 더 좋은 수: '+R.moveText(states[i-1],b):''}</span>`)}
     draw()}
@@ -272,5 +274,5 @@ function TurnGame(R,ctx,opts,resume){
   if(net&&net.bind)net.bind(R);
   if(net)net.listen({end:res=>{if(over||dead)return;finish({w:res.w,remote:true,text:`${res.why||'대국 종료'} — ${res.w<0?'무승부':res.w===human?'승리':'패배'}`})},
     offer:()=>{if(over)return;ctx.ask(`${oppName()}이(가) 무승부를 제안했어요. 받을까요?`,'받기',()=>finish({w:-1,text:'합의 무승부',why:'합의 무승부'}))}});
-  ctx.help(net?`<span>${oppName()}와(과) 대국 — 내 쪽: ${sname(cur(),human)}</span>`:R.intro);draw();if(!over&&!myTurn())(net?netTurn:aiTurn)();
+  ctx.help(net?`<span>${oppName()}와(과) 대국 — 내 쪽: ${sname(cur(),human)}</span>`:isPuz?'정답 수를 찾으세요.':R.intro);draw();if(!over&&!myTurn())(net?netTurn:aiTurn)();
   return{undo,hint:doHint,restart,review,analyze,destroy(){if(net&&!over&&!dead)finish({w:1-human,text:'기권',why:'기권'});dead=true;clearTimeout(timer);clearInterval(tickT);if(net)net.close()},inProgress:()=>moves.length>0&&!over&&!isPuz}}

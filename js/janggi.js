@@ -128,6 +128,7 @@ const R={id:'janggi',kind:'move',flips:true,sides:['초','한'],intro:'말을 �
   info(st,side){let v=side?1.5:0;for(const p of st.b)if(p&&jMine(p,side))v+=JV[p.toUpperCase()]/100;return`<i class="jd ${side?'han':'cho'}"></i>${v}점`},
   moveText(st,m){if(m.pass)return`<span>${st.turn?'한':'초'}이 한 수 쉬었어요.</span>`;const p=st.b[m.f];
     return`<span><b>${st.turn?'한':'초'} ${jname(p)}</b> 이동${m.cap?` — ${jname(m.cap)}을(를) 잡았어요.`:''}</span>`},
+  stuckWhy(st,s){if(jCheck(st))return'장군을 막아야 해요';if(jGen(st).some(m=>m.f===s))return'움직이면 궁이 잡혀요';return'길이 막혀 있어요'},
   pieceHelp(st,s){const p=st.b[s];return`<span><b>${jname(p)}</b> ${HOW[p.toUpperCase()]}</span>`},
   get puzzles(){return(typeof PUZ!=='undefined'&&PUZ.janggi)||[]},
   fromPuzzle:p=>{const st={b:[...p.b].map(ch=>ch==='.'?null:ch),turn:p.s,pass:0,n:0};st.keys=[jKey(st)];st.face=jFace(st.b);st.bik=false;return st}};
