@@ -23,6 +23,74 @@ const Fx={on:true,q:[],busy:false,
     const i=document.createElement('img');i.src='img/fx/'+kind+'.png';i.className='fxa';i.alt='';
     i.style.cssText=`left:${r.left+r.width/2-z/2}px;top:${r.top+r.height/2-z/2}px;width:${z}px;height:${z}px`;
     document.body.appendChild(i);setTimeout(()=>i.remove(),650)}};
+/* 말 이동·잡기·착수·따내기 모션. 화면을 누르면 바로 끝난다 */
+const Anim={on:true,list:[],hid:new Set(),until:0,
+  rehide(){for(const t of Anim.hid){const e=Anim.pc(t);if(e)e.style.visibility='hidden'}},
+  show(t){Anim.hid.delete(t);const e=Anim.pc(t);if(e)e.style.visibility=''},
+  stop(){Anim.until=0;const l=Anim.list;Anim.list=[];for(const a of l)try{a.finish()}catch(e){}for(const t of[...Anim.hid])Anim.show(t)},
+  board(){return typeof document!=='undefined'&&document.getElementById('board')},
+  sq(s){const b=Anim.board();return b&&b.querySelector(`[data-s="${s}"]`)},
+  c(s){const e=Anim.sq(s);if(!e)return null;const r=e.getBoundingClientRect();return{x:r.left+r.width/2,y:r.top+r.height/2,w:r.width}},
+  pc(s){const b=Anim.board();return b&&(b.querySelector(`[data-pc="${s}"]`)||b.querySelector(`[data-s="${s}"] .pc`))},
+  /* 화면에 똑같이 보이는 복제본(고정 위치) */
+  ghost(el){if(!el)return null;let g;
+    if(el instanceof SVGElement){const sv=el.ownerSVGElement,r=sv.getBoundingClientRect();g=document.createElementNS('http://www.w3.org/2000/svg','svg');
+      g.setAttribute('viewBox',sv.getAttribute('viewBox'));const d=sv.querySelector('defs');if(d)g.appendChild(d.cloneNode(true));g.appendChild(el.cloneNode(true));
+      g.style.cssText=`position:fixed;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;overflow:visible;pointer-events:none;z-index:6`;
+      const pr=el.getBoundingClientRect();g._c={x:pr.left+pr.width/2-r.left,y:pr.top+pr.height/2-r.top}}
+    else{const r=el.getBoundingClientRect();g=el.cloneNode(true);g.classList.remove('pci');
+      g.style.cssText=`position:fixed;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;max-width:none;margin:0;transform:none;pointer-events:none;z-index:6`;g._c={x:r.width/2,y:r.height/2}}
+    document.body.appendChild(g);return g},
+  play(el,kf,o){const a=el.animate(kf,{fill:'both',...o});Anim.list.push(a);return a},
+  /* 판이 다시 그려지기 전에 부를 것: 사라질 말·돌을 복제해 둔다 */
+  before(R,st,ns,m){if(!Anim.on||typeof document==='undefined')return null;const A=Array.isArray(st.b)&&Array.isArray(ns.b);if(!A)return null;Anim.stop();
+    const out={vic:[],kind:R.kind};
+    if(R.kind==='place'){for(const q of ns.capL||[]){const g=Anim.ghost(Anim.pc(q));if(g)out.vic.push({s:q,g})};return out}
+    if(m.f==null||m.t==null)return null;
+    const src=[],dst=[];for(let i=0;i<st.b.length;i++){if(st.b[i]&&!ns.b[i]&&i!==m.f)src.push(i);if(ns.b[i]&&ns.b[i]!==st.b[i]&&i!==m.t)dst.push(i)}
+    out.extra=[];for(const d of dst){const k=src.findIndex(s=>st.b[s]===ns.b[d]);if(k>=0){out.extra.push({f:src[k],t:d});src.splice(k,1)}}
+    if(st.b[m.t])src.push(m.t);
+    for(const s of src){const g=Anim.ghost(Anim.pc(s));if(g)out.vic.push({s,g})}
+    return out},
+  /* 그린 뒤: 모션을 돌리고, 말이 닿는 때(ms)를 돌려준다 */
+  after(R,st,ns,m,pre,mover,tgt){if(!pre)return 0;const B=Anim.board();
+    if(pre.kind==='place'){const el=Anim.pc(m.p),g=Anim.ghost(el);
+      if(g){Anim.hid.add(m.p);el.style.visibility='hidden';g.style.transformOrigin=`${g._c.x}px ${g._c.y}px`;
+        const a=Anim.play(g,[{transform:'translateY(-6px) scale(1.45)',opacity:.5,filter:'drop-shadow(0 8px 5px #0006)'},{transform:'translateY(0) scale(.94)',opacity:1,filter:'drop-shadow(0 1px 1px #0006)',offset:.75},{transform:'scale(1)',opacity:1,filter:'none'}],{duration:220,easing:'ease-in'});
+        a.onfinish=a.oncancel=()=>{g.remove();Anim.show(m.p)}}
+      const n=pre.vic.length,gap=Math.min(70,600/Math.max(n,1)),tr=tgt&&tgt.getBoundingClientRect();
+      pre.vic.forEach((v,i)=>{const r=v.g.getBoundingClientRect(),cx=r.left+v.g._c.x,cy=r.top+v.g._c.y;
+        const tx=tr?tr.left+Math.min(140,tr.width/2)-cx:0,ty=tr?tr.top+tr.height/2-cy:-80;
+        const o=`${v.g._c.x}px ${v.g._c.y}px`;v.g.style.transformOrigin=o;
+        const a=Anim.play(v.g,[{transform:'translate(0,0) scale(1)',opacity:1},{transform:'translate(0,-8px) scale(1.2)',opacity:1,offset:.25},{transform:`translate(${tx}px,${ty}px) scale(.35)`,opacity:.2}],{duration:420,delay:200+i*gap,easing:'cubic-bezier(.5,0,.6,1)'});
+        a.onfinish=a.oncancel=()=>v.g.remove()});
+      Anim.until=Date.now()+(n?200+n*gap+420:240);return 220}
+    const mv=(f,t,dl)=>{const el=Anim.pc(t),a=Anim.c(f),b=Anim.c(t);if(!el||!a||!b)return 0;
+      const pts=Anim.path(R,st,m.f===f?m:{f,t},a,b),jump=pts.jump,d=Math.round(jump?360:Math.min(420,170+60*Math.hypot(b.x-a.x,b.y-a.y)/b.w));
+      const g=Anim.ghost(el);if(!g)return 0;el.style.visibility='hidden';Anim.hid.add(t);g.style.transformOrigin=`${g._c.x}px ${g._c.y}px`;
+      const L=[0];for(let i=1;i<pts.length;i++)L.push(L[i-1]+Math.hypot(pts[i].x-pts[i-1].x,pts[i].y-pts[i-1].y));const TL=L[L.length-1]||1,N=12,smp=[];
+      for(let j=0;j<=N;j++){const dd=TL*j/N;let i=1;while(i<pts.length-1&&L[i]<dd)i++;const u=(dd-L[i-1])/((L[i]-L[i-1])||1);smp.push({x:pts[i-1].x+(pts[i].x-pts[i-1].x)*u,y:pts[i-1].y+(pts[i].y-pts[i-1].y)*u})}
+      const kf=smp.map((p,i)=>{const k=i/N,h=jump?Math.sin(Math.PI*k):Math.min(1,Math.sin(Math.PI*k)*2.5);
+        return{offset:k,transform:`translate(${p.x-b.x}px,${p.y-b.y-(jump?b.w*.9*h:b.w*.12*h)}px) scale(${1+(jump?.28:.12)*h})`,filter:`drop-shadow(0 ${(2+(jump?10:5)*h).toFixed(1)}px ${(2+5*h).toFixed(1)}px #0007)`}});
+      kf.push({offset:1,transform:'translate(0,0) scale(1)',filter:'drop-shadow(0 1px 1px #0005)'});kf.splice(kf.length-2,1);
+      const an=Anim.play(g,kf,{duration:d,delay:dl,easing:'cubic-bezier(.45,.05,.4,1)'});
+      const bump=Anim.play(g,[{transform:'scale(1)'},{transform:'scale(1,.9)'},{transform:'scale(1)'}],{duration:120,delay:dl+d,composite:'add'});
+      const end=()=>{g.remove();Anim.show(t)};bump.onfinish=bump.oncancel=end;an.oncancel=end;return dl+d};
+    const land=mv(m.f,m.t,0);for(const x of pre.extra||[])mv(x.f,x.t,land*.5);
+    const a=Anim.c(m.f),b=Anim.c(m.t);let ux=0,uy=-1;if(a&&b){const L=Math.hypot(b.x-a.x,b.y-a.y)||1;ux=(b.x-a.x)/L;uy=(b.y-a.y)/L}
+    for(const v of pre.vic){v.g.style.transformOrigin=`${v.g._c.x}px ${v.g._c.y}px`;const w=b?b.w:40,sg=ux>=0?1:-1;
+      const an=Anim.play(v.g,[{transform:'translate(0,0) rotate(0) scale(1)',opacity:1},
+        {transform:`translate(${ux*w*.35}px,${uy*w*.35-w*.6}px) rotate(${sg*200}deg) scale(1.1)`,opacity:1,offset:.35},
+        {transform:`translate(${ux*w*2.6}px,${uy*w*2.6+w*.8}px) rotate(${sg*560}deg) scale(.55)`,opacity:0}],{duration:520,delay:Math.max(0,land-30),easing:'cubic-bezier(.2,.6,.4,1)'});
+      an.onfinish=an.oncancel=()=>v.g.remove()}
+    if(pre.vic.length&&B)Anim.play(B,[{transform:'translate(0,0)'},{transform:'translate(-3px,2px)'},{transform:'translate(3px,-2px)'},{transform:'translate(-2px,-1px)'},{transform:'translate(0,0)'}],{duration:160,delay:land,fill:'none'});
+    Anim.until=Date.now()+land+(pre.vic.length?380:140);return land},
+  /* 지나는 길: 기본은 곧게, R.motion이 'jump'(뛰어넘기)나 경유 칸 목록을 줄 수 있다 */
+  path(R,st,m,a,b){const how=R.motion&&R.motion(st,m);
+    if(how==='jump'){const p=[a,b];p.jump=true;return p}
+    if(Array.isArray(how)){const p=[a];for(const s of how){const c=Anim.c(s);if(c)p.push(c)}p.push(b);return p}
+    return[a,b]}};
+if(typeof document!=='undefined')document.addEventListener('pointerdown',()=>{if(Anim.list.length)Anim.stop()},true);
 const Sfx={on:true,ac:null,play(k){if(!Sfx.on||typeof window==='undefined')return;try{const A=Sfx.ac||(Sfx.ac=new(window.AudioContext||window.webkitAudioContext)());if(A.state==='suspended')A.resume();
   const t=A.currentTime,o=A.createOscillator(),g=A.createGain(),f={move:[520,.05],cap:[300,.1],end:[660,.3],shot:[220,.07]}[k]||[500,.05];
   o.type='triangle';o.frequency.setValueAtTime(f[0],t);o.frequency.exponentialRampToValueAtTime(f[0]*.5,t+f[1]);g.gain.setValueAtTime(.25,t);g.gain.exponentialRampToValueAtTime(.001,t+f[1]);
@@ -50,11 +118,11 @@ function stoneBoardSVG(n,o){
   const sp={9:[2,4,6],13:[3,6,9],15:[3,7,11],19:[3,9,15]}[n]||[];
   for(let i=0;i<3;i++)for(let j=0;j<3;j++){if(n===9&&(i===1)!==(j===1))continue;s+=`<circle cx="${X(sp[j])}" cy="${X(sp[i])}" r="${S*.1}" fill="#3b2a1a"/>`}
   for(let p=0;p<n*n;p++){const v=o.get(p),x=X(p%n),y=X(p/n|0),mk=o.marks&&o.marks.get(p);
-    if(v){s+=`<image href="img/p/st_${v===1?'b':'w'}.png" x="${x-S*.5}" y="${y-S*.5}" width="${S}" height="${S}"/>`;
+    if(v){s+=`<g data-pc="${p}"><image href="img/p/st_${v===1?'b':'w'}.png" x="${x-S*.5}" y="${y-S*.5}" width="${S}" height="${S}"/>`;
       if(p===o.last)s+=`<circle cx="${x}" cy="${y}" r="${S*.15}" fill="${v===1?'#fff':'#111'}" opacity=".9"/>`;
       const nn=o.nums&&o.nums.get(p);if(nn)s+=`<text x="${x}" y="${y}" dy=".35em" text-anchor="middle" font-size="${S*(nn>99?.36:.46)}" font-weight="700" fill="${v===1?'#fff':'#111'}">${nn}</text>`;
       if(mk==='tb'||mk==='tw')s+=`<rect x="${x-S*.14}" y="${y-S*.14}" width="${S*.28}" height="${S*.28}" fill="${mk==='tb'?'#111':'#fff'}" stroke="#c8281e" stroke-width="${S*.05}"/>`;
-      if(mk==='atari')s+=`<circle cx="${x}" cy="${y}" r="${S*.44}" fill="none" stroke="#ff3b30" stroke-width="${S*.1}"/>`}
+      s+='</g>';if(mk==='atari')s+=`<circle cx="${x}" cy="${y}" r="${S*.44}" fill="none" stroke="#ff3b30" stroke-width="${S*.1}"/>`}
     else if(o.ghost&&o.ghost.p===p)s+=`<circle cx="${x}" cy="${y}" r="${S*.46}" fill="url(#g${o.ghost.c===1?'B':'W'})" opacity=".55"/><circle cx="${x}" cy="${y}" r="${S*.48}" fill="none" stroke="#3aa0ff" stroke-width="${S*.07}"/>`;
     else if(mk==='x')s+=`<path d="M${x-S*.2} ${y-S*.2}l${S*.4} ${S*.4}m0 ${-S*.4}l${-S*.4} ${S*.4}" stroke="#c8281e" stroke-width="${S*.09}" stroke-linecap="round"/>`;
     else if(mk==='n1'||mk==='n2'||mk==='n3')s+=`<circle cx="${x}" cy="${y}" r="${S*.4}" fill="${mk==='n1'?'#3aa0ff':'#3aa0ff88'}"/><text x="${x}" y="${y}" dy=".35em" text-anchor="middle" font-size="${S*.5}" font-weight="700" fill="#fff">${mk[1]}</text>`;
@@ -105,7 +173,7 @@ function TurnGame(R,ctx,opts,resume){
     const st=rv!=null?states[rv]:cur(),k=rv!=null?rv:moves.length,live=rv==null;
     const targets=new Map();if(live)for(const m of selMoves)targets.set(m.t,m);
     const bot=(vs||isPuz)?human:0;
-    ctx.boardEl.innerHTML=R.render({st,sel:live?sel:-1,targets,last:k>0?moves[k-1]:null,hint:live?hint:(an&&!an.busy?an.best[k]:null),overlay:live?ov:null,step:k,flip:!!R.flips&&bot===1,help:opts.help!==0,over:!!over&&live,opts});
+    ctx.boardEl.innerHTML=R.render({st,sel:live?sel:-1,targets,last:k>0?moves[k-1]:null,hint:live?hint:(an&&!an.busy?an.best[k]:null),overlay:live?ov:null,step:k,flip:!!R.flips&&bot===1,help:opts.help!==0,over:!!over&&live,opts});Anim.rehide();
     const ck=p=>clk?`<b class="clk" data-pid="${p}"></b>`:'';
     ctx.info(`<span class="who">${nm(1-bot)}</span>`+R.info(st,1-bot)+ck(1-bot),`<span class="who">${nm(bot)}</span>`+R.info(st,bot)+ck(bot));
     let t,c='';
@@ -128,19 +196,21 @@ function TurnGame(R,ctx,opts,resume){
     const st=cur(),txt=R.moveText(st,m),mover=R.turn(st);
     if(clk){if(R.noClock&&R.noClock(st))clk.t0=Date.now();else{clkSpend(mover);if(over)return;if(rem&&net.human&&rem.left>0)clk.left[mover]=rem.left}}
     if(net&&!rem)net.send(m,clk?clk.left[mover]:0);
-    states.push(R.apply(st,m));moves.push(m);sel=-1;selMoves=[];hint=null;an=null;ov=null;
+    const ns0=R.apply(st,m),pre=Anim.before(R,st,ns0,m);
+    states.push(ns0);moves.push(m);sel=-1;selMoves=[];hint=null;an=null;ov=null;
     over=R.verdict(cur(),states);ctx.help(txt);Sfx.play(over?'end':m.cap||cur().capd?'cap':'move');
-    if(!isPuz)setTimeout(()=>{if(dead)return;
+    let land=0;const animNow=()=>{const bt=(vs||isPuz)?human:0;land=Anim.after(R,st,cur(),m,pre,mover,document.getElementById(mover===bt?'infoBot':'infoTop'))};
+    if(!isPuz)setTimeout(()=>setTimeout(()=>{if(dead)return;
       const ns=cur(),cnt=s=>Array.isArray(s.b)?s.b.filter(Boolean).length:0;
       if(R.kind!=='place'&&m.t!=null&&cnt(ns)<cnt(st)){Fx.at(m.t,'fx_hit');Fx.at(m.t,'fx_break')}
       if(ns.capL&&ns.capL.length)for(const q of ns.capL)Fx.at(q,'fx_break');
       const w=R.fxWord&&R.fxWord(st,ns,over);if(w)Fx.word(w,over?1300:900);
-      if(over&&!R.fxWordOnly)Fx.word(over.w<0?'fx_draw':(vs?(over.w===human?'fx_win':'fx_lose'):'fx_win'),1600)},30);
+      if(over&&!R.fxWordOnly)Fx.word(over.w<0?'fx_draw':(vs?(over.w===human?'fx_win':'fx_lose'):'fx_win'),1600)},land),30);
     if(isPuz){
       if(over&&over.w===human){over={w:human,text:'정답!'};Store.set('puz-'+R.id,opts.pi+1)}
-      else if(over||(mover===human&&(moves.length+1)/2>=puz.n)){over=null;ctx.help('다시 생각해 보세요.');thinking=true;draw();timer=setTimeout(()=>{init();draw()},1000);return}}
+      else if(over||(mover===human&&(moves.length+1)/2>=puz.n)){over=null;ctx.help('다시 생각해 보세요.');thinking=true;draw();animNow();timer=setTimeout(()=>{init();draw()},1000);return}}
     else{if(over&&ai&&!counted){counted=true;addStat(R.id,over.w===human?'w':over.w<0?'d':'l')}persist()}
-    draw();if(over)return;
+    draw();animNow();if(over)return;
     if(R.auto&&(!net||myTurn())){const tk=seq,p=R.auto(cur(),opts);if(p){Promise.resolve(p).then(a=>{if(!dead&&tk===seq&&a)commit(a)});return}}
     if(!myTurn())(net?netTurn:aiTurn)()}
   /* 온라인 상대의 수 기다리기 */
@@ -157,7 +227,7 @@ function TurnGame(R,ctx,opts,resume){
   function aiTurn(){thinking=true;draw();const tk=seq;timer=setTimeout(async()=>{
       const st=cur(),cl=R.claim&&!isPuz&&R.claim(st,states);
       if(cl&&R.evalPos){const e=await R.evalPos(st);if(dead||tk!==seq)return;if(e){const w=(R.color||R.turn)(st)===0?e.wr:1-e.wr;if(w<.5)return finish({w:-1,text:cl+' — 무승부'})}}
-      const m=await R.ai(st,isPuz?9:opts.level,opts);if(dead||tk!==seq)return;thinking=false;if(m)commit(m);else draw()},280)}
+      const m=await R.ai(st,isPuz?9:opts.level,opts);if(dead||tk!==seq)return;const wt=Anim.until-Date.now();if(m&&wt>0){await new Promise(r=>setTimeout(r,wt));if(dead||tk!==seq)return}thinking=false;if(m)commit(m);else draw()},280)}
   function click(s){
     if(over||thinking||rv!=null||!myTurn())return;const st=cur();
     if(R.clickMove){const cm=R.clickMove(st,s);if(cm){if(cm.why){ctx.help(cm.why);return}commit(cm);return}}

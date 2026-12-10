@@ -204,7 +204,7 @@ const ctx={boardEl:$('board'),onClick:null,
   again(){const id=G.id;home();setup(id)}};
 function home(){if(cur)cur.destroy();cur=null;ctx.review(null);ctx.onClick=null;$('game').hidden=true;$('home').hidden=false;const st=Store.get('stats',{});
   $('cards').innerHTML=ORDER.map(id=>{const g=Games[id],s=st[id];return`<button class="card" data-id="${id}"><span class="ic">${g.icon}</span><span class="nm"><b>${g.name}</b></span><span class="rec">${s?`${s.w}승 ${s.l}패`+(s.d?` ${s.d}무`:''):''}</span></button>`}).join('')}
-function setup(id){G=Games[id];opts={mode:'ai',level:2,side:0,help:1,snd:1};for(const o of G.options)opts[o.k]=o.def;Object.assign(opts,Store.get('opts2-'+id,{}));
+function setup(id){G=Games[id];opts={mode:'ai',level:2,side:0,help:1,snd:1,anim:1};for(const o of G.options)opts[o.k]=o.def;Object.assign(opts,Store.get('opts2-'+id,{}));
   if(opts.mode==='puz'&&!G.puzzles)opts.mode='ai';drawSetup();open('setup')}
 function drawSetup(){const gs=[{k:'mode',label:'상대',ch:[['ai','컴퓨터'],['pvp','둘이서']].concat(G.noOnline?[]:[['online','온라인']],G.puzzles?[['puz','퍼즐']]:[])}];
   if(opts.mode==='online'&&opts.tc==='none')opts.tc=(G.options.find(o=>o.k==='tc')||{}).def;
@@ -212,6 +212,7 @@ function drawSetup(){const gs=[{k:'mode',label:'상대',ch:[['ai','컴퓨터'],[
   if(opts.mode==='online')gs.push(...G.options.filter(o=>o.k==='tc').map(o=>({...o,ch:o.ch.filter(c=>c[0]!=='none')})));
   else if(opts.mode!=='puz')gs.push(...G.options);
   if(G.hasHelp&&opts.mode!=='puz')gs.push({k:'help',label:'도움 표시',ch:[[1,'켬'],[0,'끔']]});
+  if(G.id!=='alkkagi')gs.push({k:'anim',label:'모션',ch:[[1,'켬'],[0,'끔']]});
   gs.push({k:'snd',label:'소리',ch:[[1,'켬'],[0,'끔']]});
   $('stTitle').textContent=G.name;
   $('stBody').innerHTML=gs.map(g=>`<div class="grp"><label>${g.label}</label><div class="seg">${g.ch.map(([v,n])=>`<button data-k="${g.k}" data-v='${JSON.stringify(v)}' class="${opts[g.k]===v?'on':''}${String(n).length>=8?' sm':''}">${n}</button>`).join('')}</div></div>`).join('');
@@ -219,7 +220,7 @@ function drawSetup(){const gs=[{k:'mode',label:'상대',ch:[['ai','컴퓨터'],[
   $('startBtn').textContent=opts.mode==='online'?'상대 찾기':'시작'}
 /* 온라인: 연결 → 매칭 → 대국(사람 또는 컴퓨터) */
 let mt=null;
-async function startOnline(){close('setup');Store.set('opts2-'+G.id,opts);const g=G.id,o={...opts};
+async function startOnline(){close('setup');Store.set('opts2-'+G.id,opts);const g=G.id,o={...opts};Sfx.on=o.snd!==0;Anim.on=o.anim!==0;
   for(const x of G.options)if(x.k!=='tc')o[x.k]=x.def;
   $('mtMsg').textContent='연결하는 중…';open('matching');const my=mt={dead:false};
   const ok=await Online.load();if(my.dead)return;
@@ -235,7 +236,7 @@ function start(resume){if(!resume&&opts.mode==='online')return startOnline();clo
   $('home').hidden=true;$('game').hidden=false;
   $('title').textContent=G.name+' · '+(o.mode==='ai'?LEVELS[o.level]:o.mode==='pvp'?'둘이서':o.mode==='online'?'온라인':'퍼즐');
   $('game').className='wrap '+G.id;const B=$('board');B.className='board '+G.id;B.style.aspectRatio=G.aspect;B.innerHTML='';
-  Sfx.on=o.snd!==0;cur=G.start(ctx,o,resume&&!resume.online?resume:null);window.scrollTo(0,0)}
+  Sfx.on=o.snd!==0;Anim.on=o.anim!==0;cur=G.start(ctx,o,resume&&!resume.online?resume:null);window.scrollTo(0,0)}
 $('cards').addEventListener('click',e=>{const b=e.target.closest('.card');if(b)setup(b.dataset.id)});
 $('stBody').addEventListener('click',e=>{const b=e.target.closest('button[data-k]');if(!b)return;opts[b.dataset.k]=JSON.parse(b.dataset.v);drawSetup()});
 $('startBtn').addEventListener('click',()=>start(null));

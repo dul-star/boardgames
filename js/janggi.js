@@ -100,6 +100,11 @@ const R={id:'janggi',kind:'move',flips:true,sides:['초','한'],intro:'말을 �
   alert:st=>jCheck(st)?'장군!':st.face?'빅장!':'',
   verdict:st=>jVerdict(st),
   fxWord:(st,ns,over)=>over&&/외통/.test(over.text)?'fx_wetong':ns.bik||(ns.face&&!st.face)?'fx_bigjang':jCheck(ns)?'fx_janggun':jCheck(st)?'fx_munggun':null,
+  motion(st,m){const p=st.b[m.f];if(!p)return null;const t=p.toUpperCase(),dr=(m.t/9|0)-(m.f/9|0),dc=m.t%9-m.f%9,sr=Math.sign(dr),sc=Math.sign(dc);
+    if(t==='C')return'jump';
+    if(t==='N')return Math.abs(dr)===2?[m.f+sr*9]:[m.f+sc];
+    if(t==='E'){const o=Math.abs(dr)===3?sr*9:sc;return[m.f+o,m.f+o+sr*9+sc]}
+    return null},
   ai:jSmart,evalPos:jEngineEval,bar:['#1f9a55','#d8402f'],
   extras:[{label:'한 수 쉼',ok:st=>!jCheck(st),move:()=>({pass:true})}],
   render(v){const st=v.st,f=v.flip,g=JG[v.opts.glyph==='kor'?'kor':'han'],X=c=>5+(f?8-c:c)*10,Y=r=>5+(f?9-r:r)*10;
@@ -113,8 +118,8 @@ const R={id:'janggi',kind:'move',flips:true,sides:['초','한'],intro:'말을 �
       if(i===chk)s+=`<circle cx="${x}" cy="${y}" r="5.6" fill="#ff3b30" opacity=".75"/>`;
       if(p){const t=p.toUpperCase(),rad=t==='K'?4.7:(t==='A'||t==='P')?3.3:4.1,colr=p<'a'?'#0f6b3a':'#c0261c';let pts='';
         for(let k=0;k<8;k++){const a=(22.5+45*k)*Math.PI/180;pts+=(x+rad*Math.cos(a)).toFixed(2)+','+(y+rad*Math.sin(a)).toFixed(2)+' '}
-        if(v.opts.glyph!=='kor'){const z=rad*2.5;s+=`<image href="img/p/jg_${p<'a'?'c':'h'}${t}.png" x="${(x-z/2).toFixed(2)}" y="${(y-z/2-.3).toFixed(2)}" width="${z.toFixed(2)}" height="${z.toFixed(2)}" style="filter:drop-shadow(0 .5px .4px #0008)"/>`}else
-        s+=`<polygon points="${pts}" fill="#f6e7c6" stroke="${colr}" stroke-width=".55"/><text x="${x}" y="${y}" dy=".36em" text-anchor="middle" font-size="${rad*1.15}" font-weight="700" fill="${colr}">${g[p]||g[t]}</text>`;
+        s+=`<g data-pc="${i}">`;if(v.opts.glyph!=='kor'){const z=rad*2.5;s+=`<image href="img/p/jg_${p<'a'?'c':'h'}${t}.png" x="${(x-z/2).toFixed(2)}" y="${(y-z/2-.3).toFixed(2)}" width="${z.toFixed(2)}" height="${z.toFixed(2)}" style="filter:drop-shadow(0 .5px .4px #0008)"/>`}else
+        s+=`<polygon points="${pts}" fill="#f6e7c6" stroke="${colr}" stroke-width=".55"/><text x="${x}" y="${y}" dy=".36em" text-anchor="middle" font-size="${rad*1.15}" font-weight="700" fill="${colr}">${g[p]||g[t]}</text>`;s+='</g>';
         if(i===v.sel)s+=`<circle cx="${x}" cy="${y}" r="5.2" fill="none" stroke="#f2c14e" stroke-width=".9"/>`}
       if(m)s+=p?`<circle cx="${x}" cy="${y}" r="5.1" fill="none" stroke="${m.bad?'#e0392b':'#1f8f3a'}" stroke-width=".9"/>`:`<circle cx="${x}" cy="${y}" r="1.7" fill="${m.bad?'#e0392b':'#1f8f3a'}" opacity=".85"/>`;
       if(v.hint&&!v.hint.pass&&(i===v.hint.f||i===v.hint.t))s+=`<circle cx="${x}" cy="${y}" r="5.3" fill="none" stroke="#3aa0ff" stroke-width=".9"/>`}

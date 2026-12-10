@@ -109,7 +109,7 @@ function chSmart(st,lv){const own=d=>chBest(st,d,0,1500);if(lv<4)return own(lv+1
   return sfAsk(chFEN(st),CHD[lv-4]||16,3000).then(r=>(r&&chUci(st,r.best))||own(4))}
 function chEval(st){if(SF.fail)return null;return sfAsk(chFEN(st),0,120).then(r=>{if(!r)return null;let w=.5;if(r.sc)w=r.sc.t==='mate'?(r.sc.v>0?1:0):1/(1+Math.pow(10,-r.sc.v/400));
   return{wr:st.turn==='w'?w:1-w,best:chUci(st,r.best)}})}
-const R={id:'chess',kind:'move',flips:true,sides:['흰색','검은색'],intro:'말을 누르면 갈 수 있는 칸이 표시돼요.',
+const R={id:'chess',kind:'move',motion:(st,m)=>st.b[m.f]&&st.b[m.f].toUpperCase()==='N'?'jump':null,flips:true,sides:['흰색','검은색'],intro:'말을 누르면 갈 수 있는 칸이 표시돼요.',
   choiceTitle:'폰을 무엇으로 바꿀까요?',
   init:()=>fromFEN(START),turn:st=>st.turn==='w'?0:1,
   owner:(st,s)=>{const p=st.b[s];return p?(p<'a'?0:1):-1},
