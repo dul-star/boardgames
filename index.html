@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>보드게임 모음</title>
+<title>한판대국</title>
 <style>
 /* VOICE: 조용한 나무 놀이판, 처음 하는 사람도 겁먹지 않게
    IDEA: 거실 탁자 서랍에서 꺼낸 다섯 가지 놀이판
@@ -24,11 +24,11 @@ body{padding-top:var(--sat);padding-bottom:var(--sab)}
 body{margin:0;background:radial-gradient(ellipse at top,#3b2d23,var(--bg) 70%);color:var(--ink);font:16px/1.45 "Noto Sans KR",system-ui,sans-serif;min-height:100vh;user-select:none;-webkit-user-select:none;overflow-x:clip}
 .wrap{width:min(100%,560px);margin:0 auto;padding:12px 10px 24px;display:flex;flex-direction:column;gap:8px}
 #game{width:max(280px,min(100%,680px,calc(100dvh - 316px)))}#game.janggi{width:max(280px,min(100%,680px,calc((100dvh - 316px)*.9)))}
-h1{font-size:26px;margin:14px 4px 6px}
+h1{font-size:26px;margin:14px 4px 6px;text-align:center}
 .card{display:flex;align-items:center;gap:14px;text-align:left;padding:12px 14px;min-height:76px}
 .card .ic{flex:none;width:52px;height:52px}.card .ic svg{width:100%;height:100%;display:block;border-radius:8px}
-.card .nm{flex:1;display:flex;flex-direction:column}.card b{font-size:19px}.card small{color:var(--sub);font-size:13px}
-.card .rec{flex:none;color:var(--gold);font-size:13px;white-space:nowrap}
+.card .nm{flex:1;display:flex;flex-direction:column;align-items:center;text-align:center}.card b{font-size:19px}.card small{color:var(--sub);font-size:13px}
+.card .rec{flex:none;min-width:52px;text-align:right;color:var(--gold);font-size:13px;white-space:nowrap}
 .top{display:flex;align-items:center;gap:8px}.top #title{flex:1;font-weight:700;font-size:17px}
 .top button{flex:none;min-width:48px}
 .status{font-size:18px;font-weight:700;text-align:center;min-height:26px}
@@ -79,10 +79,10 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .modal{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center;z-index:10;padding:calc(16px + var(--sat)) 16px calc(16px + var(--sab))}
 .modal.on{display:flex}
 .box{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px 16px 16px;width:min(100%,380px);max-height:92vh;overflow-y:auto}
-.box h3{margin:0 44px 12px 0;font-size:18px}
-.x{position:absolute;top:6px;right:6px;width:40px;height:40px;min-height:0;padding:0;font-size:20px;border-radius:50%}
+.box h3{margin:0 0 12px 0;padding-left:36px;text-align:center;font-size:18px}
+.x{position:sticky;top:-14px;float:right;margin:-14px -10px 0 6px;z-index:3;width:40px;height:40px;min-height:0;padding:0;font-size:20px;border-radius:50%}
 .grp{margin-bottom:12px}.grp label{display:block;font-size:13px;color:var(--sub);margin-bottom:4px}
-.seg{display:flex;gap:4px;flex-wrap:wrap}.seg button{flex:1 1 0;min-width:56px;padding:6px 4px;font-size:14px;white-space:nowrap}
+.seg{display:flex;gap:4px;flex-wrap:wrap}.seg button{flex:1 1 0;min-width:56px;padding:6px 2px;font-size:14px;white-space:nowrap;letter-spacing:-.02em}.seg button.sm{font-size:12px;letter-spacing:-.04em}
 .seg button.on{background:#6b4a2e;border-color:var(--gold);color:#fff}
 .choices{display:flex;gap:8px;justify-content:center}
 .choices button{width:64px;height:64px;padding:0;background:var(--light)}.choices .pc{font-size:44px}
@@ -96,7 +96,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 <div id="boot"><img class="bl" src="img/ui/logo.png" alt="한판대국"><div class="bt" id="bootTip"></div><div class="bb"><i></i></div></div>
 <script>/* 로딩 화면 팁: 켤 때마다 무작위로 시작해 4.5초마다 바뀐다 */(function(){var T=['말을 누르면 갈 수 있는 칸이 표시돼요.','컴퓨터 상대는 1~10단계 중에서 고를 수 있어요.','온라인 대국 결과에 따라 급수가 오르내려요.','대국이 끝나면 분석으로 실수를 짚어 볼 수 있어요.','바둑은 둘 다 연달아 쉬면 계가해요.','장기에서 같은 장면을 세 번째로 만드는 수는 둘 수 없어요.','렌주 오목은 흑만 3-3, 4-4, 6목을 둘 수 없어요.','체스에서 같은 장면이 세 번 나오면 무승부를 청구할 수 있어요.'],i=Math.random()*T.length|0,e=document.getElementById('bootTip');function s(){e.innerHTML='<b>TIP</b> '+T[i++%T.length]}s();window.__bootTip=setInterval(s,4500)})()</script>
 <div id="home" class="wrap">
-  <h1>보드게임 모음</h1>
+  <h1>한판대국</h1>
   <div id="cards" class="wrap" style="padding:0"></div>
   <button id="ossBtn" class="link">오픈소스 정보</button>
 </div>
@@ -179,7 +179,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 const $=id=>document.getElementById(id);
 const ORDER=['chess','baduk','janggi','omok','alkkagi'];
 let cur=null,G=null,opts=null,chooseCb=null;
-const open=id=>$(id).classList.add('on'),close=id=>$(id).classList.remove('on');
+const open=id=>{$(id).classList.add('on');const b=$(id).querySelector('.box');if(b)b.scrollTop=0},close=id=>$(id).classList.remove('on');
 const ctx={boardEl:$('board'),onClick:null,
   status(t,c){const S=$('status');S.textContent=t;S.className='status '+(c||'')},
   help(h){$('help').innerHTML=h||''},
@@ -214,7 +214,7 @@ function drawSetup(){const gs=[{k:'mode',label:'상대',ch:[['ai','컴퓨터'],[
   if(G.hasHelp&&opts.mode!=='puz')gs.push({k:'help',label:'도움 표시',ch:[[1,'켬'],[0,'끔']]});
   gs.push({k:'snd',label:'소리',ch:[[1,'켬'],[0,'끔']]});
   $('stTitle').textContent=G.name;
-  $('stBody').innerHTML=gs.map(g=>`<div class="grp"><label>${g.label}</label><div class="seg">${g.ch.map(([v,n])=>`<button data-k="${g.k}" data-v='${JSON.stringify(v)}' class="${opts[g.k]===v?'on':''}">${n}</button>`).join('')}</div></div>`).join('');
+  $('stBody').innerHTML=gs.map(g=>`<div class="grp"><label>${g.label}</label><div class="seg">${g.ch.map(([v,n])=>`<button data-k="${g.k}" data-v='${JSON.stringify(v)}' class="${opts[g.k]===v?'on':''}${String(n).length>=8?' sm':''}">${n}</button>`).join('')}</div></div>`).join('');
   $('resumeBtn').hidden=opts.mode==='online'||!Store.get('save-'+G.id);
   $('startBtn').textContent=opts.mode==='online'?'상대 찾기':'시작'}
 /* 온라인: 연결 → 매칭 → 대국(사람 또는 컴퓨터) */
