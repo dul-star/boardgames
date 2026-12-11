@@ -118,7 +118,7 @@ const R={id:'janggi',kind:'move',flips:true,sides:['초','한'],intro:'말을 �
       if(i===chk)s+=`<circle cx="${x}" cy="${y}" r="5.6" fill="#ff3b30" opacity=".75"/>`;
       if(p){const t=p.toUpperCase(),rad=t==='K'?4.7:(t==='A'||t==='P')?3.3:4.1,colr=p<'a'?'#0f6b3a':'#c0261c';let pts='';
         for(let k=0;k<8;k++){const a=(22.5+45*k)*Math.PI/180;pts+=(x+rad*Math.cos(a)).toFixed(2)+','+(y+rad*Math.sin(a)).toFixed(2)+' '}
-        s+=`<g data-pc="${i}">`;if(v.opts.glyph!=='kor'){const z=rad*2.5;s+=`<image href="img/p/jg_${p<'a'?'c':'h'}${t}.png" x="${(x-z/2).toFixed(2)}" y="${(y-z/2-.3).toFixed(2)}" width="${z.toFixed(2)}" height="${z.toFixed(2)}" style="filter:drop-shadow(0 .5px .4px #0008)"/>`}else
+        s+=`<g data-pc="${i}">`;if(v.opts.glyph!=='kor'){const z=t==='K'?9:(t==='A'||t==='P')?6.6:8;s+=`<image href="img/p/jg_${p<'a'?'c':'h'}${t}.png" x="${(x-z/2).toFixed(2)}" y="${(y-z/2-.3).toFixed(2)}" width="${z.toFixed(2)}" height="${z.toFixed(2)}" style="filter:drop-shadow(0 .5px .4px #0008)"/>`}else
         s+=`<polygon points="${pts}" fill="#f6e7c6" stroke="${colr}" stroke-width=".55"/><text x="${x}" y="${y}" dy=".36em" text-anchor="middle" font-size="${rad*1.15}" font-weight="700" fill="${colr}">${g[p]||g[t]}</text>`;s+='</g>';
         if(i===v.sel)s+=`<circle cx="${x}" cy="${y}" r="5.2" fill="none" stroke="#f2c14e" stroke-width=".9"/>`}
       if(m)s+=p?`<circle cx="${x}" cy="${y}" r="5.1" fill="none" stroke="${m.bad?'#e0392b':'#1f8f3a'}" stroke-width=".9"/>`:`<circle cx="${x}" cy="${y}" r="1.7" fill="${m.bad?'#e0392b':'#1f8f3a'}" opacity=".85"/>`;

@@ -34,7 +34,9 @@ const Anim={on:true,list:[],hid:new Set(),until:0,
   pc(s){const b=Anim.board();return b&&(b.querySelector(`[data-pc="${s}"]`)||b.querySelector(`[data-s="${s}"] .pc`))},
   /* 화면에 똑같이 보이는 복제본(고정 위치) */
   ghost(el){if(!el)return null;let g;
-    if(el instanceof SVGElement){const sv=el.ownerSVGElement,r=sv.getBoundingClientRect();g=document.createElementNS('http://www.w3.org/2000/svg','svg');
+    const im1=el instanceof SVGElement&&el.closest('.tilt')&&el.querySelector('image');
+    if(im1){const r=el.getBoundingClientRect();g=document.createElement('img');g.src=im1.getAttribute('href');g.style.cssText=`position:fixed;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;pointer-events:none;z-index:6`;g._c={x:r.width/2,y:r.height/2}}
+    else if(el instanceof SVGElement){const sv=el.ownerSVGElement,r=sv.getBoundingClientRect();g=document.createElementNS('http://www.w3.org/2000/svg','svg');
       g.setAttribute('viewBox',sv.getAttribute('viewBox'));const d=sv.querySelector('defs');if(d)g.appendChild(d.cloneNode(true));g.appendChild(el.cloneNode(true));
       g.style.cssText=`position:fixed;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;overflow:visible;pointer-events:none;z-index:6`;
       const pr=el.getBoundingClientRect();g._c={x:pr.left+pr.width/2-r.left,y:pr.top+pr.height/2-r.top}}
@@ -175,7 +177,7 @@ function TurnGame(R,ctx,opts,resume){
     const st=rv!=null?states[rv]:cur(),k=rv!=null?rv:moves.length,live=rv==null;
     const targets=new Map();if(live)for(const m of selMoves)targets.set(m.t,m);
     const bot=(vs||isPuz)?human:0;
-    ctx.boardEl.innerHTML=R.render({st,sel:live?sel:-1,targets,last:k>0?moves[k-1]:null,hint:live?hint:(an&&!an.busy?an.best[k]:null),overlay:live?ov:null,step:k,flip:!!R.flips&&bot===1,help:opts.help!==0,over:!!over&&live,opts});Anim.rehide();
+    ctx.boardEl.innerHTML=R.render({st,sel:live?sel:-1,targets,last:k>0?moves[k-1]:null,hint:live?hint:(an&&!an.busy?an.best[k]:null),overlay:live?ov:null,step:k,flip:!!R.flips&&bot===1,help:opts.help!==0,over:!!over&&live,opts});ctx.boardEl.classList.toggle('tilt',(R.id==='chess'||R.id==='janggi')&&opts.view!=='top');Anim.rehide();
     const ck=p=>clk?`<b class="clk" data-pid="${p}"></b>`:'';
     ctx.info(`<span class="who">${nm(1-bot)}</span>`+R.info(st,1-bot)+ck(1-bot),`<span class="who">${nm(bot)}</span>`+R.info(st,bot)+ck(bot));
     let t,c='';
